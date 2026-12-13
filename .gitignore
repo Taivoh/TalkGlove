@@ -1,0 +1,15 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Android Studio
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/local.properties
+
+# OS files
+.DS_Store
+Thumbs.db
