@@ -38,9 +38,10 @@
 ---
 
 ## 📁 Repository Folders
-* [`/docs`](./docs) – Design documentation (Rev 2.3) and 10-stage build plan
-* [`/firmware`](./firmware) – Arduino Nano `.ino` sketches
-* [`/android`](./android) – Kotlin Bluetooth Classic SPP raw monitor app
-* [`/tools`](./tools) – Python serial verification, data collection, and analysis scripts
+* [`/hardware`](./hardware/WIRING_AND_BRINGUP.md) – Schematic specs, voltage divider math, & multimeter bring-up checklist
+* [`/firmware`](./firmware/FIRMWARE_SPEC.md) – Arduino Nano A000005 pinout, `TG1` packet spec, & starter `.ino` code
+* [`/android`](./android/APP_SPEC.md) – Kotlin Bluetooth Classic SPP app milestones & permissions
+* [`/tools`](./tools/DATA_PIPELINE.md) – Python stream checker, data collection, & offline classifier scripts
+* [`/docs`](./docs) – Full Rev 2.3 design documentation & [`SIGN_VOCABULARY.md`](./docs/SIGN_VOCABULARY.md)
+* [`/labnotes`](./labnotes/LOG_TEMPLATE.md) – Daily bring-up logs, meter readings, & test evidence
 * [`/data`](./data) – Raw recorded gesture CSV datasets
-* [`/labnotes`](./labnotes) – Daily bring-up logs, multimeter readings, and test evidence
