@@ -10,6 +10,7 @@
 ## Latest Deliverables (Available Now)
 
 - **[Android Demo v1 App (app-debug.apk)](android/demo-v1/app-debug.apk)** — Download & install on Android (20 Hz TG1 simulator, 15-sign v1 classifier, UNKNOWN reject path, Text-to-Speech, & CSV dataset recorder).
+Test Now Online - https://appetize.io/app/b_drw7aml7xkw7fx3ed7htu7qew4
 - **[Android Demo v1 Source Code (android/demo-v1/)](android/demo-v1/)** — Complete Kotlin + Jetpack Compose project.
 - **[Interactive 3D Printable Prototype (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D right in your browser (hand base + dorsal electronics enclosure + 5 flex sensor guides).
 
