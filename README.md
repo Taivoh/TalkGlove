@@ -9,9 +9,10 @@
 
 ## Latest Deliverables (Available Now)
 
-- **[Android Demo v1 App (pp-debug.apk)](android/demo-v1/app-debug.apk)** — Download & install on Android (20 Hz TG1 simulator, 15-sign v1 classifier, UNKNOWN reject path, Text-to-Speech, & CSV dataset recorder).
+- **[Android Demo v1 App (app-debug.apk)](android/demo-v1/app-debug.apk)** — Download & install on Android (20 Hz TG1 simulator, 15-sign v1 classifier, UNKNOWN reject path, Text-to-Speech, & CSV dataset recorder).
 - **[Android Demo v1 Source Code (ndroid/demo-v1/)](android/demo-v1/)** — Complete Kotlin + Jetpack Compose project.
 - **[Interactive 3D Printable Prototype (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D right in your browser (hand base + dorsal electronics enclosure + 5 flex sensor guides).
+
 ## 👥 Team & Responsibilities
 * **Sair Raza Mirza** – Project Coordination, Hardware & Sensor Lead, ML Evaluation
 * **Ahmad Khamayseh** – Project Coordination, Hardware & Sensor Lead, ML Evaluation
