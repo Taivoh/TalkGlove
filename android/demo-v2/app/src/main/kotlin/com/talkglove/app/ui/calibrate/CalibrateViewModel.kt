@@ -13,6 +13,8 @@ import com.talkglove.app.data.GloveRepository
 import com.talkglove.classifier.CalibrationIssue
 import com.talkglove.classifier.FlexCalibration
 import com.talkglove.classifier.Sign
+import com.talkglove.classifier.eval.Evaluation
+import com.talkglove.classifier.eval.Trial
 import com.talkglove.tg1.LabeledFrame
 import com.talkglove.tg1.Tg1Csv
 import com.talkglove.tg1.Tg1Frame
@@ -53,9 +55,27 @@ data class CalibrateUiState(
     val recordedFrames: Int = 0,
     val reps: Map<String, Int> = emptyMap(),
     val message: String? = null,
+    /** During a guided session: the sign being asked for, and the step out of the total. */
+    val promptSign: Sign? = null,
+    val guidedStep: Int = 0,
+    val guidedTotal: Int = 0,
+    /** Result of the last guided session, on this phone, with this person's calibration. */
+    val guidedReport: GuidedReport? = null,
 ) {
     val busy: Boolean get() = phase != Phase.IDLE
 }
+
+/** How the recognizer did on a guided session. */
+data class GuidedReport(
+    val person: String,
+    val trials: Int,
+    val accuracy: Double,
+    /** Per sign: correct out of asked, in sign order. */
+    val perSign: List<Triple<Sign, Int, Int>>,
+    /** What each miss was read as ("UNKNOWN" for no sign), most common first. */
+    val misses: List<Pair<String, Int>>,
+    val calibrated: Boolean,
+)
 
 /** Labels in the spelling tools/recognize.py uses, plus the motion signs and a reject class. */
 val LABELS: List<String> = Sign.entries.map { it.csvLabel } + Sign.UNKNOWN_LABEL
@@ -134,6 +154,56 @@ class CalibrateViewModel(
         val rep = (s.reps[s.label] ?: 0) + 1
         rows += frames.map { LabeledFrame(s.user, s.label, rep, it) }
         _state.update { it.copy(recordedFrames = rows.size, reps = it.reps + (s.label to rep), message = "Saved ${s.label} rep $rep (${frames.size} frames)") }
+    }
+
+    /**
+     * Asks for every sign [reps] times in a shuffled order (get ready 2 s, hold 2 s), records it as
+     * labelled CSV rows, then runs the accuracy report on the phone with this person's calibration.
+     * With the simulator, it makes each sign itself.
+     */
+    fun startGuidedSession(reps: Int = 2) = run {
+        val glove = repository.state.value
+        val previousPose = glove.simulatorFixedPoseId
+        val sim = glove.isSimulator
+        val order = (1..reps).flatMap { Sign.entries.shuffled() }
+        val person = _state.value.user
+        val captured = mutableListOf<Pair<Sign, List<Tg1Frame>>>()
+        _state.update { it.copy(guidedReport = null, message = null, guidedTotal = order.size) }
+        try {
+            for ((i, sign) in order.withIndex()) {
+                _state.update { it.copy(promptSign = sign, guidedStep = i + 1) }
+                // A neutral hand between signs, so each one starts fresh, as in a real session.
+                if (sim) repository.setSimulatorPose(if (sign == Sign.C) "I" else "C")
+                countdown(Phase.READY_SIGN)
+                if (sim) repository.setSimulatorPose(sign.name)
+                val frames = capture(Phase.CAPTURE_SIGN) ?: return@run fail()
+                captured += sign to frames
+                val rep = (_state.value.reps[sign.csvLabel] ?: 0) + 1
+                rows += frames.map { LabeledFrame(person, sign.csvLabel, rep, it) }
+                _state.update { it.copy(recordedFrames = rows.size, reps = it.reps + (sign.csvLabel to rep)) }
+            }
+        } finally {
+            if (sim) repository.setSimulatorPose(previousPose)
+            _state.update { it.copy(promptSign = null, guidedStep = 0, guidedTotal = 0) }
+        }
+        val cal = store.effective
+        val results = withContext(Dispatchers.Default) {
+            Evaluation.run(captured.map { (sign, frames) -> Trial(person, sign.csvLabel, frames, cal) })
+        }
+        val perSign = Sign.entries.map { s ->
+            val mine = results.filter { it.label == s.csvLabel }
+            Triple(s, mine.count { it.correct }, mine.size)
+        }
+        val misses = results.filterNot { it.correct }.groupingBy { it.predicted }.eachCount().toList().sortedByDescending { it.second }
+        _state.update {
+            it.copy(
+                guidedReport = GuidedReport(
+                    store.active.value, results.size, results.count { r -> r.correct }.toDouble() / results.size,
+                    perSign, misses, store.calibration.value != null,
+                ),
+                message = "Guided session done: ${results.size} signs recorded. Export CSV to keep them.",
+            )
+        }
     }
 
     fun clearRecordings() {

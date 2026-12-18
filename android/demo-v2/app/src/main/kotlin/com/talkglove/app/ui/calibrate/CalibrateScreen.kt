@@ -37,6 +37,7 @@ import com.talkglove.app.data.GloveState
 import com.talkglove.app.ui.common.SimulatorPosePicker
 import com.talkglove.app.ui.monitor.MonitorViewModel
 import com.talkglove.classifier.FlexCalibration
+import com.talkglove.classifier.Sign
 import com.talkglove.tg1.Finger
 import com.talkglove.tg1.SimPose
 
@@ -96,6 +97,17 @@ fun CalibrateScreen(
             }
         }
 
+        Section("Guided session") {
+            Text(
+                "Asks for every sign twice in a random order (get ready 2 s, hold 2 s, about 2 minutes), records it, " +
+                    "then shows how well the recognizer did for ${ui.user.replace('_', ' ')}. The recordings join the CSV below.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { actions.startGuidedSession() }, enabled = !ui.busy) { Text("Start guided session") }
+            ui.guidedReport?.let { GuidedReportView(it) }
+        }
+
         Section("Record labelled samples") {
             Text(
                 "Each recording is 2 s of one sign, saved with the same columns as tools/collect.py, " +
@@ -143,7 +155,18 @@ fun CalibrateScreen(
 private fun PromptCard(ui: CalibrateUiState, onCancel: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(ui.phase.prompt, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            val sign = ui.promptSign
+            if (sign != null) {
+                Text("Sign ${ui.guidedStep} of ${ui.guidedTotal}", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    if (ui.phase == Phase.READY_SIGN) "Get ready: ${sign.label}" else "Hold ${sign.label}",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(SIGN_HINTS[sign].orEmpty(), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(ui.phase.prompt, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            }
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(progress = { ui.progress }, modifier = Modifier.fillMaxWidth())
             TextButton(onClick = onCancel) { Text("Cancel") }
@@ -191,3 +214,56 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun GuidedReportView(r: GuidedReport) {
+    Spacer(Modifier.height(12.dp))
+    Text(
+        String.format(java.util.Locale.US, "%s: %.0f%% correct (%d signs)", r.person, r.accuracy * 100, r.trials),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    if (!r.calibrated) {
+        Text("Not calibrated: calibrate first for a fair result.", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
+    }
+    Spacer(Modifier.height(4.dp))
+    r.perSign.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth()) {
+            row.forEach { (sign, ok, n) ->
+                Text(
+                    "${sign.label} $ok/$n",
+                    Modifier.weight(1f),
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (ok < n) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+    if (r.misses.isNotEmpty()) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Misses were read as: " + r.misses.joinToString(", ") { (p, n) -> (if (p == Sign.UNKNOWN_LABEL) "no sign" else p) + " ×$n" },
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+/** How to make each sign, shown during the guided session. */
+private val SIGN_HINTS: Map<Sign, String> = mapOf(
+    Sign.I to "Little finger up, the rest in a fist",
+    Sign.L to "Thumb and index out in an L",
+    Sign.W to "Index, middle and ring up, thumb holds the little finger",
+    Sign.Y to "Thumb and little finger out",
+    Sign.I_LOVE_YOU to "Thumb, index and little finger out",
+    Sign.V to "Index and middle up in a V",
+    Sign.A to "Fist, thumb at the side, keep still",
+    Sign.C to "Curve every finger into a C",
+    Sign.D to "Index up, thumb half bent toward the others",
+    Sign.F to "Thumb and index half bent together, three fingers up",
+    Sign.B to "Flat hand, thumb folded across the palm, keep still",
+    Sign.FIVE to "Flat hand, thumb out, keep still",
+    Sign.YES to "Fist, nod the wrist up and down",
+    Sign.HELLO to "Open hand, move it out from the forehead",
+    Sign.CLEAR to "Open hand, wave side to side",
+)
