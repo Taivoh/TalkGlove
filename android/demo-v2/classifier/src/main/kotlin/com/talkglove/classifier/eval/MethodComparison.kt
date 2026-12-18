@@ -116,7 +116,7 @@ object MethodComparison {
             val unknown = valid.count { it.predicted == Sign.UNKNOWN_LABEL }
             append("== ${m.name} ==\n")
             append("  R2 still-sign accuracy (>= 85 %):      ${pct(still.count { it.correct }, still.size)}\n")
-            append("     motion-sign accuracy:               ${pct(moving.count { it.correct }, moving.size)}\n")
+            append("  R3 motion-sign accuracy:               ${pct(moving.count { it.correct }, moving.size)}\n")
             append("     all 15 signs:                       ${pct(valid.count { it.correct }, valid.size)}\n")
             append("  R4 wrong word shown (<= 5 %):          ${pct(wrong, valid.size)}\n")
             for ((a, b) in PAIRS) {
@@ -124,6 +124,9 @@ object MethodComparison {
                 val ba = valid.count { it.label == b && it.predicted == a }
                 append(String.format(Locale.US, "     %-2s read as %-2s %3d   %-2s read as %-2s %3d%n", a, b, ab, b, a, ba))
             }
+            val wrongPairs = valid.filter { !it.correct && it.predicted != Sign.UNKNOWN_LABEL }.groupingBy { "${it.label}->${it.predicted}" }
+                .eachCount().entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key} ${it.value}" }
+            append("     all wrong words ($wrong of ${valid.size}): ${wrongPairs.ifEmpty { "none" }}\n")
             append("  R5 UNKNOWN on real signs (<= 15 %):    ${pct(unknown, valid.size)}\n")
             append("  R6 non-signs rejected (>= 80 %):       ${pct(none.count { it.predicted == Sign.UNKNOWN_LABEL }, none.size)}\n")
             val leaks = none.filter { it.predicted != Sign.UNKNOWN_LABEL }.groupingBy { it.predicted }.eachCount()
