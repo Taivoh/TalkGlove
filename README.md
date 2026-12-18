@@ -13,6 +13,7 @@
 Test Now Online - https://appetize.io/app/b_drw7aml7xkw7fx3ed7htu7qew4
 - **[Android Demo v1 Source Code (android/demo-v1/)](android/demo-v1/)** — Complete Kotlin + Jetpack Compose project.
 - **[3D Display Model (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D in your browser. Shows the recommended wearable layout: 5 flex sensors in sleeves on the back of the fingers, MPU6050 in a small pod on the back of the hand, wrist box (Nano, HC-05, divider board) on the forearm, power bank further up the forearm. A printable one-piece desk version is included; see [hardware/3d-model/README.md](hardware/3d-model/README.md) for renders.
+- **[Printable Wrist Box (hardware/3d-model/wrist-box/)](hardware/3d-model/wrist-box/)** — Base and lid STLs for the forearm electronics box (Nano, HC-05, divider board), about 88 × 60 × 27 mm.
 
 ## 👥 Team & Responsibilities
 * **Sair Raza Mirza** – Project Coordination, Hardware & Sensor Lead, ML Evaluation
