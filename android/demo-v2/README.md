@@ -1,6 +1,6 @@
 # TalkGlove Android app (demo-v2)
 
-The new TalkGlove companion app, built from scratch. `android/demo-v1` is kept unchanged as a reference archive.
+The TalkGlove companion app. It replaces the earlier simulator-only demo (`android/demo-v1`, removed in Dec 2026; still in git history). A prebuilt debug APK is at [`app-debug.apk`](app-debug.apk).
 
 Kotlin, Jetpack Compose, Coroutines, `minSdk = 26`. Open this folder (`android/demo-v2`) in Android Studio.
 
