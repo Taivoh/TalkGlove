@@ -1,0 +1,126 @@
+package com.talkglove.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.talkglove.app.data.ConnectionState
+import com.talkglove.app.data.SourceKind
+import com.talkglove.app.ui.calibrate.CalibrateScreen
+import com.talkglove.app.ui.calibrate.CalibrateViewModel
+import com.talkglove.app.ui.monitor.MonitorScreen
+import com.talkglove.app.ui.monitor.MonitorViewModel
+import com.talkglove.app.ui.translate.TranslateScreen
+import com.talkglove.app.ui.translate.TranslateViewModel
+
+/** The three demo screens, in bottom-bar order. */
+enum class Tab(val label: String, val glyph: String) {
+    TRANSLATE("Translate", "🤟"),
+    MONITOR("Monitor", "📈"),
+    CALIBRATE("Calibrate", "🎚"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TalkGloveApp() {
+    // The demo starts on Live Translate.
+    var tab by rememberSaveable { mutableStateOf(Tab.TRANSLATE) }
+    val monitor: MonitorViewModel = viewModel(factory = MonitorViewModel.Factory)
+    val translate: TranslateViewModel = viewModel(factory = TranslateViewModel.Factory)
+    val calibrate: CalibrateViewModel = viewModel(factory = CalibrateViewModel.Factory)
+    val state by monitor.state.collectAsStateWithLifecycle()
+    val translateState by translate.state.collectAsStateWithLifecycle()
+    val calibrateState by calibrate.state.collectAsStateWithLifecycle()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("TalkGlove") },
+                actions = {
+                    SourceChip(
+                        connection = state.connection,
+                        onConnect = monitor::connect,
+                        onDisconnect = monitor::disconnect,
+                    )
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        icon = { Text(t.glyph, fontSize = 20.sp) },
+                        label = { Text(t.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            when (tab) {
+                Tab.TRANSLATE -> TranslateScreen(state, translateState, translate, monitor, monitor.simulatorPoses)
+                Tab.MONITOR -> MonitorScreen(state, monitor)
+                Tab.CALIBRATE -> CalibrateScreen(state, calibrateState, calibrate, monitor, monitor.simulatorPoses)
+            }
+        }
+    }
+}
+
+/** Shows the active source and switches between Simulator and HC-05. Always visible during the demo. */
+@Composable
+private fun SourceChip(
+    connection: ConnectionState,
+    onConnect: (SourceKind) -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = when (connection) {
+        ConnectionState.Disconnected -> "○ Not connected"
+        is ConnectionState.Streaming -> "● ${connection.source.label}"
+    }
+    Box(Modifier.padding(end = 8.dp)) {
+        AssistChip(onClick = { open = true }, label = { Text(label) })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Simulator") },
+                onClick = { open = false; onConnect(SourceKind.SIMULATOR) },
+            )
+            DropdownMenuItem(
+                text = { Text("HC-05 glove (Milestone 3)") },
+                enabled = false,
+                onClick = {},
+            )
+            if (connection is ConnectionState.Streaming) {
+                DropdownMenuItem(
+                    text = { Text("Disconnect") },
+                    onClick = { open = false; onDisconnect() },
+                )
+            }
+        }
+    }
+}
