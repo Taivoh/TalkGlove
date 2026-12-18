@@ -18,8 +18,12 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.random.Random
+
+// Simulator finger levels inside the real flex envelope (counts fall as a finger bends).
+private const val SIM_S = FlexEnvelope.FLAT_COUNTS.toFloat()                                 // straight ~293
+private const val SIM_B = FlexEnvelope.MIN_COUNTS.toFloat()                                  // bent ~72
+private const val SIM_H = (FlexEnvelope.FLAT_COUNTS + FlexEnvelope.MIN_COUNTS) / 2f          // half ~182
 
 data class Tg1Packet(val sequence: Long, val uptimeMs: Long, val thumb: Int, val index: Int, val middle: Int, val ring: Int, val little: Int, val ax: Int, val ay: Int, val az: Int, val gx: Int, val gy: Int, val gz: Int) {
     fun toRawCsv() = "TG1,$sequence,$uptimeMs,$thumb,$index,$middle,$ring,$little,$ax,$ay,$az,$gx,$gy,$gz"
@@ -44,11 +48,12 @@ class MainActivity : ComponentActivity() {
 fun TalkGloveApp(onSpeak: (String) -> Unit) {
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
-    var t by remember { mutableFloatStateOf(320f) }; var i by remember { mutableFloatStateOf(320f) }
-    var m by remember { mutableFloatStateOf(320f) }; var r by remember { mutableFloatStateOf(320f) }; var l by remember { mutableFloatStateOf(320f) }
+    var t by remember { mutableFloatStateOf(SIM_S) }; var i by remember { mutableFloatStateOf(SIM_S) }
+    var m by remember { mutableFloatStateOf(SIM_S) }; var r by remember { mutableFloatStateOf(SIM_S) }; var l by remember { mutableFloatStateOf(SIM_S) }
     var pulse by remember { mutableStateOf("NONE") }; var ticks by remember { mutableIntStateOf(0) }
     var seq by remember { mutableLongStateOf(0L) }; val t0 = remember { System.currentTimeMillis() }
-    var pkt by remember { mutableStateOf(Tg1Packet(0,0,320,320,320,320,320,0,0,1000,0,0,0)) }
+    val f0 = FlexEnvelope.FLAT_COUNTS
+    var pkt by remember { mutableStateOf(Tg1Packet(0,0,f0,f0,f0,f0,f0,0,0,1000,0,0,0)) }
     var sign by remember { mutableStateOf("5 (OPEN HAND)") }; var last by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }; var speak by remember { mutableStateOf(true) }
     var label by remember { mutableStateOf("I_LOVE_YOU") }; var rec by remember { mutableStateOf(false) }
@@ -117,7 +122,7 @@ fun TalkGloveApp(onSpeak: (String) -> Unit) {
                 }
                 1 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item {
-                        val S = 320f; val H = 550f; val B = 780f
+                        val S = SIM_S; val H = SIM_H; val B = SIM_B
                         val presets = listOf("I" to listOf(B,B,B,B,S), "L" to listOf(S,S,B,B,B), "W" to listOf(B,S,S,S,B), "Y" to listOf(S,B,B,B,S), "I LOVE YOU" to listOf(S,S,B,B,S), "V" to listOf(B,S,S,B,B), "A" to listOf(S,B,B,B,B), "C" to listOf(H,H,H,H,H), "D" to listOf(H,S,B,B,B), "F" to listOf(H,H,S,S,S), "B" to listOf(B,S,S,S,S), "5" to listOf(S,S,S,S,S))
                         presets.chunked(3).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -128,15 +133,15 @@ fun TalkGloveApp(onSpeak: (String) -> Unit) {
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { t=780f;i=780f;m=780f;r=780f;l=780f; pulse="YES"; ticks=12 }, modifier = Modifier.weight(1f)) { Text("YES (Nod)", fontSize = 11.sp) }
-                            OutlinedButton(onClick = { t=320f;i=320f;m=320f;r=320f;l=320f; pulse="HELLO"; ticks=12 }, modifier = Modifier.weight(1f)) { Text("HELLO", fontSize = 11.sp) }
-                            OutlinedButton(onClick = { t=320f;i=320f;m=320f;r=320f;l=320f; pulse="CLEAR"; ticks=12 }, modifier = Modifier.weight(1f)) { Text("CLEAR", fontSize = 11.sp) }
+                            OutlinedButton(onClick = { t=SIM_B;i=SIM_B;m=SIM_B;r=SIM_B;l=SIM_B; pulse="YES"; ticks=12 }, modifier = Modifier.weight(1f)) { Text("YES (Nod)", fontSize = 11.sp) }
+                            OutlinedButton(onClick = { t=SIM_S;i=SIM_S;m=SIM_S;r=SIM_S;l=SIM_S; pulse="HELLO"; ticks=12 }, modifier = Modifier.weight(1f)) { Text("HELLO", fontSize = 11.sp) }
+                            OutlinedButton(onClick = { t=SIM_S;i=SIM_S;m=SIM_S;r=SIM_S;l=SIM_S; pulse="CLEAR"; ticks=12 }, modifier = Modifier.weight(1f)) { Text("CLEAR", fontSize = 11.sp) }
                         }
                     }
                     item {
                         listOf("Thumb" to t, "Index" to i, "Middle" to m, "Ring" to r, "Little" to l).forEachIndexed { idx, (name, valF) ->
                             Text("$name: ${valF.toInt()}", color = Color.White, fontSize = 12.sp)
-                            Slider(value = valF, onValueChange = { when(idx){0->t=it;1->i=it;2->m=it;3->r=it;4->l=it} }, valueRange = 200f..900f)
+                            Slider(value = valF, onValueChange = { when(idx){0->t=it;1->i=it;2->m=it;3->r=it;4->l=it} }, valueRange = FlexEnvelope.MIN_COUNTS.toFloat()..FlexEnvelope.MAX_COUNTS.toFloat())
                         }
                     }
                 }
@@ -156,18 +161,5 @@ fun TalkGloveApp(onSpeak: (String) -> Unit) {
                 }
             }
         }
-    }
-}
-
-fun classify(p: Tg1Packet): String {
-    fun s(a: Int) = if (a < 440) 'S' else if (a < 660) 'H' else 'B'
-    val sh = "${s(p.thumb)}${s(p.index)}${s(p.middle)}${s(p.ring)}${s(p.little)}"
-    if (sh == "BBBBB" && abs(p.gy) > 40000) return "YES"
-    if (sh == "SSSSS" && abs(p.gz) > 60000) return "CLEAR TEXT"
-    if (sh == "SSSSS" && abs(p.ax) > 400) return "HELLO"
-    return when (sh) {
-        "BBBBS"->"I"; "SSBBB"->"L"; "BSSSB"->"W"; "SBBBS"->"Y"; "SSBBS"->"I LOVE YOU"; "BSSBB"->"V"
-        "SBBBB"->"A"; "HHHHH"->"C"; "HSBBB"->"D"; "HHSSS"->"F"; "BSSSS"->"B"; "SSSSS"->"5 (OPEN HAND)"
-        else -> "UNKNOWN"
     }
 }
