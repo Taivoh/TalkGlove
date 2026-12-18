@@ -7,7 +7,7 @@ Arduino Nano A000005 · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Cla
 
 > Converted to Markdown from `TalkGlove_Design_Documentation_Rev_2_4_with_TechDetail.pdf`. Figures (including the Appendix A user-guide figures U1–U4) are in [`design-figures/`](./design-figures). Page numbers in the text refer to the original PDF.
 >
-> **Repository status vs. this document (18 Dec 2026):** the text below is the Rev 2.4 document as written. Since it was drafted, the repository has gained a first firmware sketch, [`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino) (TG1 at 20 Hz over USB serial at 115,200 baud; HC-05 at 38,400 baud not wired in yet), and the Android companion app, [`android/demo-v2`](../android/demo-v2/), with the HC-05 Bluetooth link, recognition and speech. Neither has been tested on hardware yet; both have been run against the simulator and the virtual glove.
+> **Repository status (18 Dec 2026):** the firmware ([`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino): TG1 at 20 Hz over the HC-05 at 38,400 baud on D2/D3, with a USB 115,200 baud bench option) and the Android app ([`android/demo-v2`](../android/demo-v2/): HC-05 link, monitor, calibration, recognition and speech) are written. Neither has been tested on hardware yet; both have been run against the simulator and the virtual glove. Status labels below are updated to match.
 
 <img src="./design-figures/cover.jpg" alt="TalkGlove Rev 2.4 cover page" width="360">
 
@@ -48,13 +48,13 @@ This revision replaces the previous ESP32/BLE proposal architecture with a class
 
 TalkGlove is designed to recognize approximately 10–15 selected American Sign Language (ASL) signs/handshapes, together with a small number of simple gestures. The final vocabulary will be selected during the implementation phase after reviewing ASL references and evaluating which signs can be distinguished using five flex sensors and MPU6050 motion measurements. A proposed version 1 list is given [below](#proposed-sign-and-gesture-list-version-1), pending team and advisor approval. This is not a complete ASL translation system.
 
-No firmware or app source code has been written yet. The Nano firmware, the HC-05 Android companion app (first as a raw-sensor monitor), recognition, confidence/reject logic and speech are all TO BE IMPLEMENTED.
+The Nano firmware and the Android companion app (raw-sensor monitor, calibration, recognition with confidence/reject logic, and speech) have now been written and run against a simulator and a virtual glove. No hardware has been built, so nothing has been tested on a real glove.
 
 ---
 
 ## System architecture
 
-The Nano will read raw sensor channels. Recognition is future work; the first app version will be a raw-data monitor.
+The Nano reads raw sensor channels only. Recognition and speech run in the Android app, which also shows the raw data.
 
 ![Figure 1. Proposed acquisition and communication path](./design-figures/fig01-architecture.jpg)
 
@@ -68,9 +68,9 @@ The Nano will read raw sensor channels. Recognition is future work; the first ap
 | Finger sensing | Five Spectra Symbol FS-L-055-253-ST sensors; independent dividers from the 5 V rail | VERIFIED spec; SELECTED, not purchased or assembled |
 | Motion | Adafruit MPU6050 breakout #3886 · I²C | VERIFIED breakout spec; not purchased or tested |
 | Wireless | HC-05 Classic SPP · UART | TBD: product listing found, carrier electrical details unknown |
-| Firmware | Arduino Nano sketch: read 5 ADC channels and the MPU6050, send TG1 telemetry lines over HC-05 at 38,400 baud | TO BE IMPLEMENTED |
-| Recognition / speech | Rule-based selected-sign recognition; optional Android TTS | TO BE IMPLEMENTED |
-| Phone app | Android Bluetooth Classic SPP raw sensor monitor | TO BE IMPLEMENTED |
+| Firmware | Arduino Nano sketch: read 5 ADC channels and the MPU6050, send TG1 telemetry lines over HC-05 at 38,400 baud | WRITTEN; runs on the virtual glove, not yet on hardware |
+| Recognition / speech | Rule-based selected-sign recognition with an UNKNOWN reject path; Android TTS | WRITTEN in the app; tested on simulated data only |
+| Phone app | Android Bluetooth Classic SPP app: monitor, calibration, translation, speech | WRITTEN; not yet run with a real HC-05 |
 
 > The Arduino Project Hub article is used only as a practical reference. It reports three flex sensors were damaged during soldering, leaving three functioning sensors; its original motion sensor was ADXL335 and its downloadable circuit shows a Mega. It does not validate this five-sensor / MPU6050 / Nano design.
 
@@ -166,7 +166,7 @@ The flex sensor is connected in a voltage-divider configuration with a fixed 10 
 
 ```
 V_ADC     = V_5V × R_fixed / (R_flex + R_fixed)
-ADC count ≈ 1024 × R_fixed / (R_flex + R_fixed)   (independent of the supply voltage)
+ADC count ≈ 1023 × R_fixed / (R_flex + R_fixed)   (independent of the supply voltage)
 ```
 
 - **Nominal flat condition.** At a nominal supply voltage of 5 V, a nominal flat sensor resistance of 25 kΩ, and a fixed resistor of 10 kΩ, the calculated ADC voltage is approximately 1.429 V (≈293 counts).
@@ -177,7 +177,7 @@ ADC count ≈ 1024 × R_fixed / (R_flex + R_fixed)   (independent of the supply 
 
 #### Calculated voltage and ADC count summary
 
-| Condition | Calculated ADC voltage | ADC counts (of 1024) |
+| Condition | Calculated ADC voltage | ADC counts (0–1023) |
 | :--- | :--- | :--- |
 | Nominal flat condition (25 kΩ, 10 kΩ) | 1.429 V | ≈293 |
 | Full sensor and resistor tolerance envelope | 0.353–1.875 V | ≈72–384 |
@@ -243,7 +243,7 @@ A proposed 1 kΩ series / 2 kΩ to ground divider gives about 3.33 V from a nomi
 
 **UART rate.** A worst-case TG1 line is about 100 bytes ("TG1" 3; sequence and uptime up to 10 digits each; five ADC values up to 4 characters; three acceleration values up to 6; three gyro values up to 8; 13 commas; 2-byte line ending). With 10 bits per byte at one line every 50 ms: 100 × 10 × 20 = 20,000 bit/s. At 9600 baud one line takes about 104 ms, so 9600 is insufficient.
 
-**Design value: 38,400 baud** (about 26 ms per line, 52% of each period). SoftwareSerial transmission blocks the program, so sampling must fit in the remaining time. 115,200 is not chosen because SoftwareSerial is unreliable at that rate on a 16 MHz Nano. Still required: write the firmware to use 38,400 baud, set the module with `AT+UART=38400,0,0` [15], and check for lost sequence numbers on hardware.
+**Design value: 38,400 baud** (about 26 ms per line, 52% of each period). SoftwareSerial transmission blocks the program, so sampling must fit in the remaining time. 115,200 is not chosen because SoftwareSerial is unreliable at that rate on a 16 MHz Nano. The firmware uses 38,400 baud. Still required: set the module with `AT+UART=38400,0,0` [15], and check for lost sequence numbers on hardware.
 
 ### Proposed message
 
@@ -251,7 +251,7 @@ A proposed 1 kΩ series / 2 kΩ to ground divider gives about 3.33 V from a nomi
 TG1,sequence,uptime_ms,thumb_adc,index_adc,middle_adc,ring_adc,little_adc,ax_mg,ay_mg,az_mg,gx_mdps,gy_mdps,gz_mdps
 ```
 
-This is the proposed raw telemetry format for the firmware and app. It is not a recognized-word protocol and has no classifier output. It has not been implemented or transmitted over physical HC-05 hardware.
+This is the proposed raw telemetry format for the firmware and app. It is not a recognized-word protocol and has no classifier output. It is implemented in the firmware and the app's parser, but has not been transmitted over physical HC-05 hardware.
 
 ---
 
@@ -271,7 +271,7 @@ The proposed scope is approximately 10–15 selected ASL signs/handshapes and a 
 
 ![Figure 9. Proposed recognition flow](./design-figures/fig09-recognition-flow.jpg)
 
-*Figure 9. Proposed recognition flow. Every step, including raw acquisition, is TO BE IMPLEMENTED.*
+*Figure 9. Recognition flow. Implemented in the app; not yet tested on a real glove.*
 
 ### Proposed sign and gesture list (version 1)
 
@@ -299,13 +299,13 @@ The proposed scope is approximately 10–15 selected ASL signs/handshapes and a 
 
 Similar handshapes, sensor variation, timing and signs that depend on facial or two-handed features can make an input ambiguous. A future classifier should suppress an output when measured features do not meet a reviewed decision rule. It should not force a word for an uncertain pattern.
 
-> This list is a proposal for future work. No decision thresholds, training data, classifier, accuracy or response-time result is claimed. TalkGlove is not a full ASL translation system.
+> This list is a proposal for future work. The app has starting thresholds and a classifier, tested only on simulated data. No training data, accuracy or response-time result from a real glove is claimed. TalkGlove is not a full ASL translation system.
 
 ---
 
 ## Firmware and calibration plan
 
-The first firmware version will emit raw sensor telemetry only. No firmware has been written yet.
+The firmware emits raw sensor telemetry only. It has been written and runs on the virtual glove, but not yet on a real Nano.
 
 ![Figure 10. Evidence-gated implementation sequence](./design-figures/fig10-implementation-sequence.png)
 
@@ -328,7 +328,7 @@ The first firmware version will emit raw sensor telemetry only. No firmware has 
 
 Record relaxed and comfortable-bent readings per finger, repeat several trials, keep the glove sensor orientation fixed, and inspect for sensor hysteresis and noise. Measure AVCC with a meter and use the measured value when converting counts to volts; do not assume exactly 5.000 V. Use raw counts until the meter comparison is documented. Because the dividers are ratiometric to AVCC, calibration is stored in raw counts.
 
-> Firmware is TO BE IMPLEMENTED. The first version will not save calibration on the Nano, filter or normalize channels, classify gestures, or send recognized labels. Calibration readings will be taken as raw counts and exported to CSV from the Android app. The proposed 50 ms sampling period is a design target, not measured timing. Acceptance criterion: compile for Arduino Nano (ATmega328P) and record the IDE/core version, warnings and flash/RAM use.
+> The firmware does not save calibration on the Nano, filter or normalize channels, classify gestures, or send recognized labels. Calibration readings are taken as raw counts and exported to CSV from the Android app. The 50 ms sampling period is a design target, not measured timing on hardware. Acceptance criterion: compile for Arduino Nano (ATmega328P) and record the IDE/core version, warnings and flash/RAM use.
 
 #### Timing budget per 50 ms frame (calculated; details in [Firmware timing budget](#firmware-timing-budget))
 
@@ -342,25 +342,25 @@ Record relaxed and comfortable-bent readings per finger, repeat several trials, 
 
 ## Android raw sensor monitor
 
-The Android app is planned as a raw sensor monitor for a paired Bluetooth Classic SPP device. It has not been written or tested.
+The Android app connects to a paired Bluetooth Classic SPP device, shows the raw sensors, calibrates and translates. It has been written and tested on the simulator, not yet with a real HC-05.
 
 ![Figure 11. Raw sensor monitor concept](./design-figures/fig11-raw-monitor-app.png)
 
 *Figure 11. Raw sensor monitor concept. It displays counts and IMU axes only; no recognition or speech.*
 
-### Planned software behavior
+### Software behavior
 
 | Feature | Status |
 | :--- | :--- |
-| Pair HC-05 in Android Settings; select a paired device in the app | TO BE IMPLEMENTED |
-| Open Bluetooth Classic SPP RFCOMM connection | TO BE IMPLEMENTED |
-| Parse newline-framed TG1 14-field raw telemetry | TO BE IMPLEMENTED |
-| Show five raw ADC channels and six IMU values | TO BE IMPLEMENTED |
-| Recognize ASL, confidence/reject, speech output | TO BE IMPLEMENTED |
+| Pair HC-05 in Android Settings; select a paired device in the app | WRITTEN; not yet run with a real HC-05 |
+| Open Bluetooth Classic SPP RFCOMM connection | WRITTEN; not yet run with a real HC-05 |
+| Parse newline-framed TG1 14-field raw telemetry | WRITTEN; unit-tested |
+| Show five raw ADC channels and six IMU values | WRITTEN; tested on the simulator |
+| Recognize ASL, confidence/reject, speech output | WRITTEN; tested on the simulator |
 
 Android 12 and later require the `BLUETOOTH_CONNECT` runtime permission for paired-device access. The app will request this permission and will require the user to pair the module in Settings first. Bluetooth Classic RFCOMM is the intended transport [8][9]. Firmware/app protocol parity and connection reliability remain to be validated on an actual phone and HC-05 carrier.
 
-> The earlier ESP32 BLE/NUS architecture is not used here. No custom app exists yet for this SPP architecture. Planned phone test: pair the HC-05 with an Android phone, view the TG1 stream in an existing Bluetooth serial terminal app, record the phone model and Android version, stream for 10 minutes and count lost sequence numbers. The same test will be repeated with the custom app once it is built.
+> The earlier ESP32 BLE/NUS architecture is not used here. The custom app for this SPP architecture is written but has not been tried with a real HC-05. Planned phone test: pair the HC-05 with an Android phone, view the TG1 stream in an existing Bluetooth serial terminal app, record the phone model and Android version, stream for 10 minutes and count lost sequence numbers. The same test will be repeated with the custom app once it is built.
 
 ---
 
@@ -532,7 +532,7 @@ The Nano converts the raw readings to the TG1 units with whole-number math, beca
 Calculated from the 5 V divider in [Calculated divider range](#calculated-divider-range-not-measured). Noise and the bend-to-resistance relationship are assumptions until bring-up step 5.
 
 ```
-N = 1024 × 10 kΩ / (R_flex + 10 kΩ)
+N = 1023 × 10 kΩ / (R_flex + 10 kΩ)
 ```
 
 The reading N is a curve in R_flex, so each extra kΩ of bend moves the count less as the finger closes. If resistance rises evenly with bend angle, a half-bent finger already reads 61–79% of the way from flat to fist in raw counts (Figure 15, left). Converting each count back to resistance first makes the scale even (right), so the recognizer works in resistance, as described under [Recognition logic](#recognition-logic). On firmware streams from the virtual glove this raised accuracy from about 82% to about 96–98%.
@@ -568,7 +568,7 @@ What the Android app ([`android/demo-v2`](../android/demo-v2/), module `:classif
 R = 10 kΩ × (1023 / N − 1)          b = clamp( (R − R_flat) / (R_fist − R_flat), 0, 1 )
 ```
 
-The app uses 1023 where the divider section uses 1024; the difference is under one count and cancels in b. If a finger drops fewer than 40 counts from flat to fist, the app asks for that finger to be calibrated again.
+If a finger drops fewer than 40 counts from flat to fist, the app asks for that finger to be calibrated again.
 
 **Hand shape.** Each sign in the list has a finger code (S = 0, H = 0.5, B = 1 per finger). The app picks the code nearest to the five b values by summed distance (L1), as the offline `tools/recognize.py` does. The result is UNKNOWN if the nearest code is more than 1.0 away, or if the second-nearest is less than 0.3 further away. A plain fist (all B) is added as a shape, for YES. The open-hand family (index to little S) and the fist family ignore the thumb on purpose, so B, 5, HELLO and clear text share one gate and the thumb then separates B from 5.
 
@@ -601,19 +601,19 @@ There is no separate trigger: the window slides every frame, so a straight outwa
 
 > **Not on the list.** J would use the I shape (little finger up) with a roll of about 90° one way; Z would use the index finger alone with three yaw strokes of alternating direction. Neither is implemented.
 
-![Figure 16. Decision states as first proposed](./design-figures/fig16-decision-states.jpg)
+![Figure 16. Recognition as implemented in the app](./design-figures/fig16-recognition-app.png)
 
-*Figure 16. Decision states as first proposed in Rev 2.4 (S/H/B dead zones, a 60 °/s motion trigger and a 400 ms hold). The app replaced them with the nearest-shape match, the sliding motion window and the hold times described above.*
+*Figure 16. Recognition as implemented in the app, one step per TG1 frame. It replaces the first proposal (S/H/B dead zones, a 60 °/s motion trigger and a 400 ms hold).*
 
 ---
 
 ## Android app architecture
 
-The app is in [`android/demo-v2`](../android/demo-v2/): Kotlin with Jetpack Compose and Coroutines, for Android 8.0 (API 26) and later. Everything after the source works the same with the real glove or the built-in simulator, so the parser, counters and classifier are unit-tested on the JVM without hardware, and recorded logs can be replayed.
+The app is in [`android/demo-v2`](../android/demo-v2/): Kotlin with Jetpack Compose and Coroutines, for Android 8.0 (API 26) and later. Everything after the source works the same with the real glove, the built-in simulator or a replayed recording, so the parser, counters and classifier are unit-tested on the JVM without hardware, and recorded logs can be replayed.
 
-![Figure 17. Proposed app blocks and data flow](./design-figures/fig17-app-architecture.jpg)
+![Figure 17. App blocks and data flow as implemented](./design-figures/fig17-app-structure.png)
 
-*Figure 17. App blocks and data flow as first proposed. The app keeps this structure in three modules: `:tg1` (protocol, parser, link counters, simulator), `:classifier` and `:app` (sources, screens, speech). The tabs are Translate, Monitor and Calibrate.*
+*Figure 17. App blocks and data flow as implemented, in three modules: `:tg1` (protocol, parser, link counters, simulator), `:classifier` and `:app` (sources, screens, speech). The five tabs are Translate, Talk, Monitor, Review and Calibrate.*
 
 ### Link counters
 
