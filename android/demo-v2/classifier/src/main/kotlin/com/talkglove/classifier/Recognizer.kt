@@ -25,6 +25,10 @@ data class Recognition(
     val motion: Motion,
     /** Averaged bend per finger, 0 = flat, 1 = bent. */
     val bend: DoubleArray,
+    /** The IMU numbers behind [motion], or null until the window has enough frames. */
+    val features: MotionFeatures? = null,
+    /** How far [raw] is through its hold time, 0..1 (1 once it is [stable]). */
+    val holdProgress: Double = 0.0,
 )
 
 /**
@@ -55,10 +59,11 @@ class Recognizer(
         for (f in recent) calibration.normalize(f).forEachIndexed { i, v -> bend[i] += v / recent.size }
 
         val shape = ShapeMatcher.match(bend)
-        val motion = if (history.size >= motionConfig.minFrames) MotionFeatures.of(history).classify(motionConfig) else Motion.STILL
+        val features = if (history.size >= motionConfig.minFrames) MotionFeatures.of(history) else null
+        val motion = features?.classify(motionConfig) ?: Motion.STILL
         val raw = decide(shape, motion)
         val (stable, committed) = filter.onRaw(raw)
-        return Recognition(raw, stable, committed, shape, motion, bend)
+        return Recognition(raw, stable, committed, shape, motion, bend, features, filter.progress)
     }
 
     private fun decide(shape: ShapeMatch, motion: Motion): Sign? = when {
@@ -87,6 +92,10 @@ internal class StableSignFilter(private val params: RecognizerParams) {
     private var count = 0
     private var stable: Sign? = null
     private var lastCommitted: Sign? = null
+    private var needed = params.stableFrames
+
+    /** How far the current candidate is through its hold time, 0..1. */
+    val progress: Double get() = if (candidate == null) 0.0 else (count.toDouble() / needed).coerceAtMost(1.0)
 
     fun reset() {
         candidate = null; count = 0; stable = null; lastCommitted = null
@@ -94,7 +103,7 @@ internal class StableSignFilter(private val params: RecognizerParams) {
 
     fun onRaw(raw: Sign?): Pair<Sign?, Sign?> {
         if (raw == candidate) count++ else { candidate = raw; count = 1 }
-        val needed = if (raw in SLOW) params.stillOpenOrFistFrames else params.stableFrames
+        needed = if (raw in SLOW) params.stillOpenOrFistFrames else params.stableFrames
         var committed: Sign? = null
         if (count >= needed && stable != candidate) {
             stable = candidate
@@ -109,6 +118,10 @@ internal class StableSignFilter(private val params: RecognizerParams) {
     }
 
     private companion object {
-        val SLOW = setOf(Sign.B, Sign.FIVE, Sign.A)
+        /**
+         * B, 5 and A wait for motion to show. HELLO waits too: a wave that starts slowly first looks like
+         * general movement, and CLEAR only wins once the wave axis dominates.
+         */
+        val SLOW = setOf(Sign.B, Sign.FIVE, Sign.A, Sign.HELLO)
     }
 }

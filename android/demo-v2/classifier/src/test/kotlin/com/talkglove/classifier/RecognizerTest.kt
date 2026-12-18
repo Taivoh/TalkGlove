@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.math.roundToInt
 import kotlin.test.assertTrue
 
 class RecognizerTest {
@@ -77,8 +78,9 @@ class RecognizerTest {
     @Test
     fun `garbage between signs is rejected`() {
         val recognizer = Recognizer(FlexCalibration(List(5) { 300 }, List(5) { 100 }))
-        // Every finger a quarter bent: closer to nothing than 1.0 away from 5 (distance 1.25).
-        val r = recognizer.onFrame(Tg1Frame(0, 0, 250, 250, 250, 250, 250, 0, -1000, 0, 0, 0, 0))
+        // Every finger a quarter bent (200 counts is a quarter of the way from 300 to 100 in sensor
+        // resistance): closer to nothing than 1.0 away from 5 (distance 1.25).
+        val r = recognizer.onFrame(Tg1Frame(0, 0, 200, 200, 200, 200, 200, 0, -1000, 0, 0, 0, 0))
         assertNull(r.raw)
         assertFalse(r.shape.accepted)
     }
@@ -132,9 +134,22 @@ class FlexCalibrationTest {
 
     @Test
     fun `bending lowers counts so a lower count means more bend`() {
-        val cal = FlexCalibration(listOf(300, 290, 290, 290, 290), listOf(100, 90, 90, 90, 90))
+        val cal = FlexCalibration(listOf(300, 290, 290, 290, 290), listOf(100, 90, 90, 90, 90), BendScale.COUNTS)
         val n = cal.normalize(frame(300, 190, 90, 40, 350))
         assertEquals(listOf(0.0, 0.5, 1.0, 1.0, 0.0), n.toList())
+    }
+
+    @Test
+    fun `half the sensor's resistance change reads as half bent`() {
+        // 25 k flat, 100 k bent, 62.5 k halfway: counts 292, 93 and 141 through the 10 k divider.
+        fun counts(ohms: Double) = (1023 * 10_000.0 / (ohms + 10_000.0)).roundToInt()
+        val flat = counts(25_000.0); val fist = counts(100_000.0); val half = counts(62_500.0)
+        val cal = FlexCalibration(List(5) { flat }, List(5) { fist })
+        val bend = cal.normalize(frame(half, half, half, half, half))[1]
+        assertEquals(0.5, bend, 0.02)
+        // The same reading on the count scale looks three quarters bent.
+        val onCounts = FlexCalibration(List(5) { flat }, List(5) { fist }, BendScale.COUNTS).normalize(frame(half, half, half, half, half))[1]
+        assertTrue(onCounts > 0.7)
     }
 
     @Test
@@ -186,5 +201,24 @@ class MotionFeaturesTest {
         assertEquals(Motion.MOVING, MotionFeatures.of(frames(ay = { -1000 + sine(300)(it) })).classify(cfg))
         // Strong rotation on two axes at once is neither a clean nod nor a clean wave.
         assertEquals(Motion.MOVING, MotionFeatures.of(frames(gx = sine(100_000), gz = sine(100_000))).classify(cfg))
+    }
+
+    @Test
+    fun `a constant gyro offset is not motion`() {
+        // 40 deg/s of bias on every axis is above the 30 deg/s moving threshold if read raw.
+        assertEquals(Motion.STILL, MotionFeatures.of(frames(gx = { 40_000 }, gz = { -40_000 })).classify(cfg))
+        assertEquals(Motion.NOD, MotionFeatures.of(frames(gx = { 40_000 + sine(100_000)(it) }, gz = { -40_000 })).classify(cfg))
+    }
+
+    @Test
+    fun `hand movement is judged with gravity removed, whatever the orientation`() {
+        // A 300 mg push along gravity, and one at right angles to it (|a| hardly changes): both are MOVING.
+        val along = List(20) { i -> Tg1Frame(i.toLong(), i * 50L, 293, 293, 293, 293, 293, 0, -1000 + sine(300)(i), 0, 0, 0, 0) }
+        val across = List(20) { i -> Tg1Frame(i.toLong(), i * 50L, 293, 293, 293, 293, 293, 0, -1000, sine(300)(i), 0, 0, 0) }
+        assertEquals(Motion.MOVING, MotionFeatures.of(along).classify(cfg))
+        assertEquals(Motion.MOVING, MotionFeatures.of(across).classify(cfg))
+        // A still hand tilted to a new angle has a constant |a|: not moving.
+        val tilted = List(20) { i -> Tg1Frame(i.toLong(), i * 50L, 293, 293, 293, 293, 293, 600, -800, 0, 0, 0, 0) }
+        assertEquals(Motion.STILL, MotionFeatures.of(tilted).classify(cfg))
     }
 }

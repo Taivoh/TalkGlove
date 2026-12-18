@@ -12,8 +12,8 @@ android {
         applicationId = "com.talkglove.demo2"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-m1"
+        versionCode = 8
+        versionName = "0.8.0"
     }
 
     compileOptions {

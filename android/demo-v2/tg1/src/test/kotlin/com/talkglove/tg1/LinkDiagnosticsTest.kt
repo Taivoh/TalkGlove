@@ -23,6 +23,31 @@ class LinkDiagnosticsTest {
     }
 
     @Test
+    fun `a corrupted sequence number does not count as lost frames`() {
+        val d = LinkDiagnostics()
+        d.onLine(frame(10), 0)
+        d.onLine(frame(11), 50)
+        d.onLine(frame(91_000, uptime = 12 * 50), 100) // one bad digit; uptime says one frame passed
+        d.onLine(frame(13), 150)
+        d.onLine(frame(14), 200)
+        val c = d.snapshot(250).session
+        assertEquals(0, c.lost)
+        assertEquals(1, c.seqGlitches)
+        assertEquals(0, c.outOfOrder)
+        assertEquals(5, c.good)
+    }
+
+    @Test
+    fun `a real outage backed by uptime still counts as lost`() {
+        val d = LinkDiagnostics()
+        d.onLine(frame(10), 0)
+        d.onLine(frame(110), 5_000) // 100 frames later, uptime advanced 5 s
+        val c = d.snapshot(5_000).session
+        assertEquals(99, c.lost)
+        assertEquals(0, c.seqGlitches)
+    }
+
+    @Test
     fun `separates reboots from out-of-order frames`() {
         val d = LinkDiagnostics()
         d.onLine(frame(100, uptime = 5_000), 0)

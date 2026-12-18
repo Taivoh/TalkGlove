@@ -19,3 +19,20 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
 }
+
+// Accuracy report: ./gradlew :classifier:evaluate [--args="path/to/recording.csv ..."]
+tasks.register<JavaExec>("evaluate") {
+    group = "verification"
+    description = "Prints the classifier's confusion matrix on simulated wearers, or on CSV recordings."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.talkglove.classifier.eval.EvaluateMain")
+    workingDir = rootDir
+}
+
+// Streams recorded from the real firmware running on the virtual Nano (simulation/host).
+tasks.test {
+    systemProperty(
+        "talkglove.firmwareSamples",
+        projectDir.canonicalFile.resolve("../../../simulation/host/samples").canonicalPath,
+    )
+}

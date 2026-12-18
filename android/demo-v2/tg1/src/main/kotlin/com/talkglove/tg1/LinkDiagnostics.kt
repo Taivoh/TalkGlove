@@ -16,6 +16,11 @@ data class LinkCounters(
     val outOfEnvelope: Long = 0,
     /** Longest time between two good frames, as received by the phone. */
     val maxGapMs: Long = 0,
+    /**
+     * Sequence jumps that the glove's uptime does not back up (e.g. one corrupted digit). These are
+     * not counted as lost, so a single bad number cannot inflate the drop count.
+     */
+    val seqGlitches: Long = 0,
     val badByReason: Map<Tg1ParseResult.Reason, Long> = emptyMap(),
 ) {
     /** Frames the glove sent while we were listening: received + lost. */
@@ -80,26 +85,38 @@ class LinkDiagnostics(
         var lost = 0L
         var outOfOrder = false
         var reset = false
+        var glitch = false
+        var nextSeq = frame.sequence
         val prev = prevSeq
         if (prev != null) {
             when {
-                frame.sequence > prev -> lost = frame.sequence - prev - 1
+                frame.sequence > prev -> {
+                    val jump = frame.sequence - prev
+                    // The glove's own clock says how many 50 ms frames really passed.
+                    val byUptime = (frame.uptimeMs - prevUptime).toDouble() / Tg1Protocol.PERIOD_MS
+                    if (jump > 1 && !(byUptime >= jump * 0.5 && byUptime <= jump * 1.5 + 2)) {
+                        glitch = true
+                        nextSeq = prev + maxOf(1L, kotlin.math.round(byUptime).toLong())
+                    } else {
+                        lost = jump - 1
+                    }
+                }
                 frame.uptimeMs < prevUptime -> reset = true
                 else -> outOfOrder = true
             }
         }
-        prevSeq = frame.sequence
+        prevSeq = nextSeq
         prevUptime = frame.uptimeMs
 
         val gap = lastGoodAtMs?.let { nowMs - it } ?: 0L
         lastGoodAtMs = nowMs
         val outOfEnvelope = frame.fingersOutOfEnvelope.isNotEmpty()
 
-        session.addGood(lost, outOfOrder, reset, outOfEnvelope, gap)
+        session.addGood(lost, outOfOrder, reset, outOfEnvelope, gap, glitch)
         // The first frame of a test has no in-test predecessor, so its gap and loss belong to the session only.
         activeTest?.let {
-            if (it.good == 0L) it.addGood(0, false, false, outOfEnvelope, 0)
-            else it.addGood(lost, outOfOrder, reset, outOfEnvelope, gap)
+            if (it.good == 0L) it.addGood(0, false, false, outOfEnvelope, 0, false)
+            else it.addGood(lost, outOfOrder, reset, outOfEnvelope, gap, glitch)
         }
 
         recentGood.addLast(nowMs)
@@ -170,6 +187,7 @@ class LinkDiagnostics(
         var resets = 0L
         var outOfEnvelope = 0L
         var maxGapMs = 0L
+        var seqGlitches = 0L
         val badByReason = mutableMapOf<Tg1ParseResult.Reason, Long>()
 
         fun addBad(reason: Tg1ParseResult.Reason) {
@@ -177,8 +195,9 @@ class LinkDiagnostics(
             badByReason[reason] = (badByReason[reason] ?: 0L) + 1
         }
 
-        fun addGood(lost: Long, outOfOrder: Boolean, reset: Boolean, outOfEnvelope: Boolean, gapMs: Long) {
+        fun addGood(lost: Long, outOfOrder: Boolean, reset: Boolean, outOfEnvelope: Boolean, gapMs: Long, glitch: Boolean) {
             good++
+            if (glitch) seqGlitches++
             this.lost += lost
             if (outOfOrder) this.outOfOrder++
             if (reset) resets++
@@ -187,11 +206,11 @@ class LinkDiagnostics(
         }
 
         fun clear() {
-            good = 0; bad = 0; lost = 0; outOfOrder = 0; resets = 0; outOfEnvelope = 0; maxGapMs = 0
+            good = 0; bad = 0; lost = 0; outOfOrder = 0; resets = 0; outOfEnvelope = 0; maxGapMs = 0; seqGlitches = 0
             badByReason.clear()
         }
 
-        fun toCounters() = LinkCounters(good, bad, lost, outOfOrder, resets, outOfEnvelope, maxGapMs, badByReason.toMap())
+        fun toCounters() = LinkCounters(good, bad, lost, outOfOrder, resets, outOfEnvelope, maxGapMs, seqGlitches, badByReason.toMap())
     }
 
     companion object {

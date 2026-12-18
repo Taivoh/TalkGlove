@@ -38,7 +38,19 @@ enum class Sign(val label: String, val spoken: String?) {
     HELLO("HELLO", "hello"),
     CLEAR("CLEAR", null);
 
+    /** The label spelling used in CSV recordings and tools/recognize.py. */
+    val csvLabel: String
+        get() = when (this) {
+            I_LOVE_YOU -> "ILOVEYOU"
+            else -> label
+        }
+
     companion object {
+        /** CSV label for "no sign" (the reject class). */
+        const val UNKNOWN_LABEL = "UNKNOWN"
+
+        fun fromCsvLabel(label: String): Sign? = entries.firstOrNull { it.csvLabel.equals(label, ignoreCase = true) }
+
         /** The sign a still hand in this shape means. */
         fun forStillShape(shape: Shape): Sign = when (shape) {
             Shape.FIST -> A

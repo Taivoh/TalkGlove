@@ -40,6 +40,51 @@ data class SimPose(val id: String, val name: String, val bend: List<Double>, val
 }
 
 /**
+ * One simulated wearer: their sensors' flat and fist counts, how big their motions are, and how much
+ * a nod or wave leaks onto the other gyro axes. Real gloves differ per sensor and per person, so the
+ * accuracy report draws many of these at random.
+ */
+data class SimHand(
+    val flat: List<Int>,
+    val fist: List<Int>,
+    /** Sensor noise, standard deviation in counts. */
+    val noiseCounts: Double = 3.0,
+    /** Multiplies every motion amplitude. */
+    val motionScale: Double = 1.0,
+    /** Fraction of the main gyro motion that also appears on the other two axes. */
+    val crossTalk: Double = 0.0,
+    /** Constant gyro offset per axis in mdps. Real MPU6050s read several deg/s at rest until zeroed. */
+    val gyroBiasMdps: List<Int> = listOf(0, 0, 0),
+) {
+    init {
+        require(flat.size == 5 && fist.size == 5)
+        require((0 until 5).all { fist[it] < flat[it] }) { "bending lowers counts: fist must be below flat" }
+    }
+
+    companion object {
+        /** The default simulator hand: spread around 293 like real sensors, and clean motions. */
+        val NOMINAL = SimHand(flat = listOf(301, 288, 296, 284, 291), fist = listOf(132, 96, 104, 110, 121))
+
+        /**
+         * A random wearer inside the design envelope: flat anywhere in the flat-only tolerance range
+         * (232-384), a flat-to-fist drop of 90-210 counts, never below 72.
+         */
+        fun random(rng: Random): SimHand {
+            val flat = List(5) { rng.nextInt(240, 341) }
+            val fist = flat.map { f -> maxOf(FlexEnvelope.MIN_COUNTS + 8, f - rng.nextInt(90, 211)) }
+            return SimHand(
+                flat = flat,
+                fist = fist,
+                noiseCounts = rng.nextDouble(2.0, 6.0),
+                motionScale = rng.nextDouble(0.6, 1.4),
+                crossTalk = rng.nextDouble(0.0, 0.35),
+                gyroBiasMdps = List(3) { rng.nextInt(-40_000, 40_001) },
+            )
+        }
+    }
+}
+
+/**
  * Built-in TG1 source: produces the exact lines the firmware would print, one per 50 ms tick, from a
  * scripted cycle of hand poses. Follows the 5 V divider behaviour: flat ~293 counts, bending LOWERS
  * the count, everything stays inside 72-384.
@@ -49,6 +94,7 @@ data class SimPose(val id: String, val name: String, val bend: List<Double>, val
 class Tg1Simulator(
     seed: Long = 1L,
     var config: SimulatorConfig = SimulatorConfig(),
+    val hand: SimHand = SimHand.NOMINAL,
     private val poses: List<SimPose> = DEFAULT_POSES,
     private val holdMs: Long = 2_500,
     private val transitionMs: Long = 500,
@@ -91,18 +137,25 @@ class Tg1Simulator(
 
         val flex = IntArray(5) { f ->
             val bend = from.bend[f] + (to.bend[f] - from.bend[f]) * blend
-            val counts = FLAT_COUNTS[f] - bend * (FLAT_COUNTS[f] - FIST_COUNTS[f]) + noise(3.0)
+            // Bend changes the sensor's RESISTANCE linearly; the divider turns that into counts.
+            val rFlat = sensorOhms(hand.flat[f])
+            val rFist = sensorOhms(hand.fist[f])
+            val counts = countsFor(rFlat + bend * (rFist - rFlat)) + noise(hand.noiseCounts)
             counts.roundToInt().coerceIn(FlexEnvelope.MIN_COUNTS, FlexEnvelope.MAX_COUNTS)
         }
 
         // Palm facing forward, fingers up: gravity mostly on -Y. Small sensor noise on every axis.
         var ax = noise(15.0); var ay = -980.0 + noise(15.0); var az = 120.0 + noise(15.0)
-        var gx = noise(400.0); var gy = noise(400.0); var gz = noise(400.0)
+        var gx = hand.gyroBiasMdps[0] + noise(400.0)
+        var gy = hand.gyroBiasMdps[1] + noise(400.0)
+        var gz = hand.gyroBiasMdps[2] + noise(400.0)
         val phase = 2 * PI * (t % 1_000) / 1_000.0 // 1 Hz
+        val k = hand.motionScale * sin(phase)
+        val leak = hand.crossTalk * k
         when (from.motion) {
-            SimMotion.WAVE -> { gz += 150_000 * sin(phase); ax += 250 * sin(phase) }
-            SimMotion.NOD -> { gx += 120_000 * sin(phase); az += 200 * sin(phase) }
-            SimMotion.PUSH -> { ay += 300 * sin(phase); gx += 20_000 * sin(phase) }
+            SimMotion.WAVE -> { gz += 150_000 * k; gx += 150_000 * leak; gy += 150_000 * leak; ax += 250 * k }
+            SimMotion.NOD -> { gx += 120_000 * k; gy += 120_000 * leak; gz += 120_000 * leak; az += 200 * k }
+            SimMotion.PUSH -> { ay += 300 * k; gx += 20_000 * k }
             SimMotion.NONE -> Unit
         }
 
@@ -114,6 +167,9 @@ class Tg1Simulator(
         )
     }
 
+    private fun sensorOhms(counts: Int) = R_FIXED * (Tg1Protocol.ADC_MAX / counts.toDouble() - 1.0)
+    private fun countsFor(ohms: Double) = Tg1Protocol.ADC_MAX * R_FIXED / (ohms + R_FIXED)
+
     /** Roughly Gaussian noise (Irwin-Hall, n = 4), standard deviation [sd]. */
     private fun noise(sd: Double): Double {
         var s = 0.0
@@ -122,9 +178,16 @@ class Tg1Simulator(
     }
 
     companion object {
-        /** Per-finger flat and fist counts, spread around the 293 nominal like real sensors. */
-        val FLAT_COUNTS = intArrayOf(301, 288, 296, 284, 291)
-        val FIST_COUNTS = intArrayOf(132, 96, 104, 110, 121)
+        private const val R_FIXED = 10_000.0
+
+        /**
+         * Shapes that are not built-in signs, for trying custom signs on the simulator. Not in the
+         * automatic cycle.
+         */
+        val EXTRA_POSES = listOf(
+            SimPose.fromCode("ROCK", "Horns (index and little up)", "BSBBS"),
+            SimPose.fromCode("THREE", "Three (thumb, index, middle)", "SSSBB"),
+        )
 
         /** Open hand first and fist second (tests rely on that), then every sign in the vocabulary. */
         val DEFAULT_POSES = listOf(

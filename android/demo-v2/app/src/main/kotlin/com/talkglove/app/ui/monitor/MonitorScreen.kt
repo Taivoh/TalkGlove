@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.talkglove.app.data.ConnectionState
 import com.talkglove.app.data.GloveState
-import com.talkglove.app.data.SourceKind
 import com.talkglove.tg1.DropTest
 import com.talkglove.tg1.Finger
 import com.talkglove.tg1.FlexEnvelope
@@ -39,7 +38,7 @@ import java.util.Locale
 
 /** Raw Sensor Monitor: live counts, IMU, link quality and the 10-minute drop test. */
 @Composable
-fun MonitorScreen(state: GloveState, actions: MonitorViewModel) {
+fun MonitorScreen(state: GloveState, actions: MonitorViewModel, onConnectGlove: () -> Unit) {
     LazyColumn(
         modifier = Modifier.padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -48,12 +47,17 @@ fun MonitorScreen(state: GloveState, actions: MonitorViewModel) {
         if (state.connection == ConnectionState.Disconnected) {
             item {
                 Section("Not connected") {
-                    Text("Start the built-in simulator to see live TG1 frames. The HC-05 glove arrives in Milestone 3.")
+                    Text("Connect the glove over HC-05, or start the built-in simulator to see live TG1 frames.")
+                    state.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { actions.connect(SourceKind.SIMULATOR) }) { Text("Start simulator") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onConnectGlove) { Text("Connect glove") }
+                        OutlinedButton(onClick = actions::connectSimulator) { Text("Start simulator") }
+                    }
                 }
             }
         }
+        item { LinkHero(state) }
         item { FlexSection(state.latest) }
         item { ImuSection(state.latest) }
         item { LinkSection(state) }
@@ -69,10 +73,24 @@ fun MonitorScreen(state: GloveState, actions: MonitorViewModel) {
 private fun Section(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             content()
         }
+    }
+}
+
+/** The link at a glance: frame rate as the hero figure, with the counts that matter under it. */
+@Composable
+private fun LinkHero(state: GloveState) {
+    val d = state.diagnostics
+    val c = d.session
+    com.talkglove.app.ui.common.Section {
+        com.talkglove.app.ui.common.SectionHeader("Link")
+        com.talkglove.app.ui.common.HeroFigure(fmt("%.1f", d.rateHz), "frames/s")
+        com.talkglove.app.ui.common.StatLine(c.good.toString(), "frames received")
+        com.talkglove.app.ui.common.StatLine(c.lost.toString(), "lost (${fmt("%.2f", c.lossPercent)}%)")
+        com.talkglove.app.ui.common.StatLine(c.bad.toString(), "broken lines")
     }
 }
 
@@ -181,6 +199,17 @@ private fun LinkSection(state: GloveState) {
     val d = state.diagnostics
     val c = d.session
     Section("Link") {
+        StatRow(
+            "Status",
+            when (val c = state.connection) {
+                ConnectionState.Disconnected -> "Not connected"
+                is ConnectionState.Connecting -> "Connecting to ${c.name}"
+                is ConnectionState.Streaming -> "Streaming from ${c.name}"
+                is ConnectionState.Reconnecting -> "Reconnecting, attempt ${c.attempt}"
+            },
+            warn = state.connection is ConnectionState.Reconnecting,
+        )
+        if (state.connection is ConnectionState.Reconnecting) state.lastError?.let { StatRow("Last error", it, warn = true) }
         StatRow("Sequence", state.latest?.sequence?.toString() ?: "-")
         StatRow("Glove uptime", state.latest?.let { clock(it.uptimeMs) } ?: "-")
         StatRow(
@@ -200,6 +229,7 @@ private fun CountersBlock(c: LinkCounters) {
     StatRow("Lost (sequence gaps)", "${c.lost}  (${fmt("%.2f", c.lossPercent)} %)", warn = c.lost > 0)
     StatRow("Bad lines", c.bad.toString(), warn = c.bad > 0)
     StatRow("Out of order", c.outOfOrder.toString(), warn = c.outOfOrder > 0)
+    StatRow("Sequence glitches (not counted lost)", c.seqGlitches.toString(), warn = c.seqGlitches > 0)
     StatRow("Glove resets", c.resets.toString(), warn = c.resets > 0)
     StatRow("Frames outside 72-384", c.outOfEnvelope.toString(), warn = c.outOfEnvelope > 0)
     StatRow("Longest gap", "${c.maxGapMs} ms", warn = c.maxGapMs > 200)

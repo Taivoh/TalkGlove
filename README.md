@@ -2,19 +2,31 @@
 **Smart Gloves ASL Translation System**  
 *Ilia State University · School of Technology · CE490A Senior Design Project*
 
-> **Project Status:** Design-Stage (Rev 2.4). Hardware is not yet assembled or tested. A first Nano sketch exists ([`firmware/talkglove_telemetry.ino`](firmware/talkglove_telemetry.ino): TG1 at 20 Hz over USB serial at 115,200 baud; the HC-05 link at 38,400 baud is not wired in yet). [`android/demo-v1`](android/demo-v1/) is a simulator-only demo kept as a reference archive; the Bluetooth companion app is `TO BE IMPLEMENTED`.
+> **Project Status:** Design-Stage (Rev 2.4). Hardware is not yet assembled or tested. A first Nano sketch exists ([`firmware/talkglove_telemetry.ino`](firmware/talkglove_telemetry.ino): TG1 at 20 Hz over USB serial at 115,200 baud; the HC-05 link at 38,400 baud is not wired in yet). The Android app [`android/demo-v2`](android/demo-v2/) has the HC-05 Bluetooth link, recognition and speech, but has only been tested against the simulator and the virtual glove, not real hardware.
 
 ---
 
 
 ## Latest Deliverables (Available Now)
 
-- **[Android Demo v1 App (app-debug.apk)](android/demo-v1/app-debug.apk)** — Download & install on Android (20 Hz TG1 simulator, 15-sign v1 classifier, UNKNOWN reject path, Text-to-Speech, & CSV dataset recorder).
-
-Test Now Online - https://appetize.io/app/b_drw7aml7xkw7fx3ed7htu7qew4
-- **[Android Demo v1 Source Code (android/demo-v1/)](android/demo-v1/)** — Complete Kotlin + Jetpack Compose project.
+- **[Android App v0.8.0 (app-debug.apk)](android/demo-v2/app-debug.apk)** — Download & install on Android 8.0 or newer. Built-in glove simulator and HC-05 Bluetooth link, 15-sign recognizer with UNKNOWN reject, sentence builder, Text-to-Speech, two-way Talk mode with speech-to-text, per-person profiles with a guided sign-up and calibration, live 3D hand, custom signs, gesture shortcuts, session Review timeline and CSV recorder.
+Test Now Online - https://appetize.io/app/b_bpo2ddp6eusyr7periagk7q7hi
+- **[Android App Source Code (android/demo-v2/)](android/demo-v2/)** — Kotlin + Jetpack Compose project (`:tg1` protocol, `:classifier` recognizer, `:app` UI). Open `android/demo-v2` in Android Studio; see its [README](android/demo-v2/README.md).
+- **[Browser Preview (simulation/web-preview/index.html)](simulation/web-preview/index.html)** — The same app screens in a browser, driven by a simulated glove. Download the file and open it in any browser.
 - **[3D Display Model (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D in your browser. Shows the recommended wearable layout: 5 flex sensors in sleeves on the back of the fingers, MPU6050 in a small pod on the back of the hand, wrist box (Nano, HC-05, divider board) on the forearm, power bank further up the forearm. A printable one-piece desk version is included; see [hardware/3d-model/README.md](hardware/3d-model/README.md) for renders.
 - **[Printable Wrist Box (hardware/3d-model/wrist-box/)](hardware/3d-model/wrist-box/)** — Base and lid STLs for the forearm electronics box (Nano, HC-05, divider board), about 88 × 60 × 27 mm.
+
+## 📱 App Screenshots
+
+These come from the [browser preview](simulation/web-preview/index.html), which has the same screens, look and recognizer as the Android app, driven by the simulated glove.
+
+| Welcome | Sign-up calibration | Translate | Talk |
+|---|---|---|---|
+| <img src="docs/screenshots/app/01-welcome.png" width="200" alt="Welcome screen"> | <img src="docs/screenshots/app/02-calibration.png" width="200" alt="Sign-up calibration screen"> | <img src="docs/screenshots/app/03-translate.png" width="200" alt="Translate screen"> | <img src="docs/screenshots/app/04-talk.png" width="200" alt="Talk screen"> |
+
+| Monitor | Review | Calibrate |
+|---|---|---|
+| <img src="docs/screenshots/app/05-monitor.png" width="200" alt="Monitor screen"> | <img src="docs/screenshots/app/06-review.png" width="200" alt="Review screen"> | <img src="docs/screenshots/app/07-calibrate.png" width="200" alt="Calibrate screen"> |
 
 ## 👥 Team & Responsibilities
 * **Sair Raza Mirza** – Project Coordination, Hardware & Sensor Lead, ML Evaluation

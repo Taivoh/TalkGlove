@@ -16,23 +16,37 @@ data class MotionConfig(
     val nodAxis: Axis = Axis.X,
     /** Side-to-side wave for CLEAR: rotation about the forearm-normal axis. */
     val waveAxis: Axis = Axis.Z,
-    /** Gyro RMS (mdps) on the nod axis to count as a nod. */
+    /**
+     * Gyro values are judged as the spread around their 1 s mean, not as raw values, so a constant
+     * gyro offset (several deg/s on an un-zeroed MPU6050) never looks like motion.
+     *
+     * Gyro spread (mdps) on the nod axis to count as a nod. */
     val nodGyroRmsMdps: Double = 40_000.0,
-    /** Gyro RMS (mdps) on the wave axis to count as a wave. */
+    /** Gyro spread (mdps) on the wave axis to count as a wave. */
     val waveGyroRmsMdps: Double = 50_000.0,
     /** The nod or wave axis must be this many times stronger than either other axis. */
     val dominance: Double = 1.5,
-    /** Any gyro axis above this RMS (mdps) means the hand is moving. */
+    /** Any gyro axis with more spread than this (mdps) means the hand is moving. */
     val movingGyroRmsMdps: Double = 30_000.0,
-    /** Any accel axis with a standard deviation above this (mg) means the hand is moving. */
-    val movingAccelStdMg: Double = 120.0,
+    /**
+     * Spread of acceleration on any axis (mg) over the window that means the hand is moving, e.g.
+     * HELLO's outward push. Each axis is taken relative to its own 1 s mean (a high-pass), so a still
+     * hand reads 0 at any tilt. Not |a|: a push at right angles to gravity barely changes |a|
+     * (0.3 g sideways moves |a| by only 0.045 g), which the virtual glove showed.
+     */
+    val movingAccelStdMg: Double = 80.0,
     /** Frames of history used for motion (20 = 1 s at 20 Hz). */
     val windowFrames: Int = 20,
     /** Motion is not judged until this many frames are in the window. */
     val minFrames: Int = 8,
 )
 
-data class MotionFeatures(val gyroRms: DoubleArray, val accelStd: DoubleArray) {
+data class MotionFeatures(
+    /** Per-axis gyro standard deviation over the window (mdps), so offsets cancel out. */
+    val gyroRms: DoubleArray,
+    /** Per-axis accel standard deviation over the window (mg): gravity cancels, movement stays. */
+    val accelStd: DoubleArray,
+) {
     fun gyro(axis: Axis) = gyroRms[axis.ordinal]
 
     fun classify(cfg: MotionConfig): Motion {
@@ -50,14 +64,15 @@ data class MotionFeatures(val gyroRms: DoubleArray, val accelStd: DoubleArray) {
 
     companion object {
         fun of(frames: List<Tg1Frame>): MotionFeatures {
-            fun rms(sel: (Tg1Frame) -> Int) = sqrt(frames.sumOf { sel(it).toDouble().let { v -> v * v } } / frames.size)
-            fun std(sel: (Tg1Frame) -> Int): Double {
-                val mean = frames.sumOf { sel(it).toDouble() } / frames.size
+            fun std(sel: (Tg1Frame) -> Double): Double {
+                val mean = frames.sumOf(sel) / frames.size
                 return sqrt(frames.sumOf { (sel(it) - mean).let { d -> d * d } } / frames.size)
             }
             return MotionFeatures(
-                gyroRms = doubleArrayOf(rms { it.gxMdps }, rms { it.gyMdps }, rms { it.gzMdps }),
-                accelStd = doubleArrayOf(std { it.axMg }, std { it.ayMg }, std { it.azMg }),
+                gyroRms = doubleArrayOf(
+                    std { it.gxMdps.toDouble() }, std { it.gyMdps.toDouble() }, std { it.gzMdps.toDouble() },
+                ),
+                accelStd = doubleArrayOf(std { it.axMg.toDouble() }, std { it.ayMg.toDouble() }, std { it.azMg.toDouble() }),
             )
         }
     }
