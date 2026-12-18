@@ -15,6 +15,18 @@ Test Now Online - https://appetize.io/app/b_bpo2ddp6eusyr7periagk7q7hi
 - **[Browser Preview (simulation/web-preview/index.html)](simulation/web-preview/index.html)** — The same app screens in a browser, driven by a simulated glove. Download the file and open it in any browser.
 - **[3D Display Model (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D in your browser. Shows the recommended wearable layout: 5 flex sensors in sleeves on the back of the fingers, MPU6050 in a small pod on the back of the hand, wrist box (Nano, HC-05, divider board) on the forearm, power bank further up the forearm. A printable one-piece desk version is included; see [hardware/3d-model/README.md](hardware/3d-model/README.md) for renders.
 
+## 📱 App Screenshots
+
+These come from the [browser preview](simulation/web-preview/index.html), which has the same screens, look and recognizer as the Android app, driven by the simulated glove.
+
+| Welcome | Sign-up calibration | Translate | Talk |
+|---|---|---|---|
+| <img src="docs/screenshots/app/01-welcome.png" width="200" alt="Welcome screen"> | <img src="docs/screenshots/app/02-calibration.png" width="200" alt="Sign-up calibration screen"> | <img src="docs/screenshots/app/03-translate.png" width="200" alt="Translate screen"> | <img src="docs/screenshots/app/04-talk.png" width="200" alt="Talk screen"> |
+
+| Monitor | Review | Calibrate |
+|---|---|---|
+| <img src="docs/screenshots/app/05-monitor.png" width="200" alt="Monitor screen"> | <img src="docs/screenshots/app/06-review.png" width="200" alt="Review screen"> | <img src="docs/screenshots/app/07-calibrate.png" width="200" alt="Calibrate screen"> |
+
 ## 👥 Team & Responsibilities
 * **Sair Raza Mirza** – Project Coordination, Hardware & Sensor Lead, ML Evaluation
 * **Ahmad Khamayseh** – Project Coordination, Hardware & Sensor Lead, ML Evaluation
