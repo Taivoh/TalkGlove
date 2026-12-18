@@ -2,7 +2,7 @@
 **Smart Gloves ASL Translation System**  
 *Ilia State University · School of Technology · CE490A Senior Design Project*
 
-> **Project Status:** Design-Stage (Rev 2.3) — Hardware assembly, Nano firmware, and Android monitor app are currently `TO BE IMPLEMENTED`.
+> **Project Status:** Design-Stage (Rev 2.4). Hardware is not yet assembled or tested. A first Nano sketch exists ([`firmware/talkglove_telemetry.ino`](firmware/talkglove_telemetry.ino): TG1 at 20 Hz over USB serial at 115,200 baud; the HC-05 link at 38,400 baud is not wired in yet). [`android/demo-v1`](android/demo-v1/) is a simulator-only demo kept as a reference archive; the Bluetooth companion app is `TO BE IMPLEMENTED`.
 
 ---
 
@@ -28,15 +28,15 @@ Test Now Online - https://appetize.io/app/b_drw7aml7xkw7fx3ed7htu7qew4
 
 | Component / Function | Nano Pin | Notes |
 | :--- | :--- | :--- |
-| **Thumb Flex Sensor** | `A0` | Independent 10 kΩ divider + 0.1 µF cap (3.3 V rail) |
-| **Index Flex Sensor** | `A1` | Independent 10 kΩ divider + 0.1 µF cap (3.3 V rail) |
-| **Middle Flex Sensor** | `A2` | Independent 10 kΩ divider + 0.1 µF cap (3.3 V rail) |
-| **Ring Flex Sensor** | `A3` | Independent 10 kΩ divider + 0.1 µF cap (3.3 V rail) |
+| **Thumb Flex Sensor** | `A0` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
+| **Index Flex Sensor** | `A1` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
+| **Middle Flex Sensor** | `A2` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
+| **Ring Flex Sensor** | `A3` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
 | **Little Flex Sensor** | `A6` | Analog-only input; independent divider + cap |
 | **MPU6050 SDA** | `A4` | Adafruit #3886 breakout (`VIN` to 5V, I²C `0x68`) |
 | **MPU6050 SCL** | `A5` | Adafruit #3886 breakout |
 | **HC-05 TXD → Nano RX** | `D2` | SoftwareSerial RX (38,400 baud) |
-| **Nano TX → HC-05 RXD** | `D3` | SoftwareSerial TX (**Must use 1 kΩ / 2 kΩ 3.3 V divider**) |
+| **Nano TX → HC-05 RXD** | `D3` | SoftwareSerial TX (**Must use 1 kΩ / 2 kΩ divider to ~3.3 V**) |
 
 ---
 
@@ -50,6 +50,6 @@ Test Now Online - https://appetize.io/app/b_drw7aml7xkw7fx3ed7htu7qew4
 * [`/firmware`](./firmware/FIRMWARE_SPEC.md) – Arduino Nano A000005 pinout, `TG1` packet spec, & starter `.ino` code
 * [`/android`](./android/APP_SPEC.md) – Kotlin Bluetooth Classic SPP app milestones & permissions
 * [`/tools`](./tools/DATA_PIPELINE.md) – Python stream checker, data collection, & offline classifier scripts
-* [`/docs`](./docs) – Full Rev 2.3 design documentation & [`SIGN_VOCABULARY.md`](./docs/SIGN_VOCABULARY.md)
+* [`/docs`](./docs) – Full [Rev 2.4 design documentation](./docs/DESIGN_DOCUMENTATION.md) & [`SIGN_VOCABULARY.md`](./docs/SIGN_VOCABULARY.md)
 * [`/labnotes`](./labnotes/LOG_TEMPLATE.md) – Daily bring-up logs, meter readings, & test evidence
 * [`/data`](./data) – Raw recorded gesture CSV datasets
