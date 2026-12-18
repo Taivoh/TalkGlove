@@ -113,7 +113,7 @@ struct Mpu {
     uint64_t presentFromUs = 0;      // NACK until this time (late power-up)
     uint64_t unplugAtUs = UINT64_MAX;
     uint8_t reg[128] = {};
-    Mpu() { reg[0x6B] = 0x40; }      // powers up asleep
+    Mpu() { reg[0x6B] = 0x40; reg[0x75] = 0x68; }  // powers up asleep; WHO_AM_I = 0x68
     bool acks() const { return present && g_us >= presentFromUs && g_us < unplugAtUs; }
 };
 static Mpu g_mpu;
@@ -177,7 +177,8 @@ static void fillBurst(uint8_t start, uint8_t *dst, int n) {
     for (int i = 0; i < 7; i++) { regs[2 * i] = uint8_t(words[i] >> 8); regs[2 * i + 1] = uint8_t(words[i]); }
     for (int i = 0; i < n; i++) {
         int r = start + i - 0x3B;
-        dst[i] = (asleep || r < 0 || r >= 14) ? 0 : regs[r];
+        if (r < 0 || r >= 14) dst[i] = g_mpu.reg[(start + i) & 0x7F];  // config regs, WHO_AM_I
+        else dst[i] = asleep ? 0 : regs[r];
     }
 }
 
