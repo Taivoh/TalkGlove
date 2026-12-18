@@ -45,6 +45,8 @@ import com.talkglove.app.ui.monitor.MonitorScreen
 import com.talkglove.app.ui.monitor.MonitorViewModel
 import com.talkglove.app.ui.translate.TranslateScreen
 import com.talkglove.app.ui.common.ProfileChip
+import com.talkglove.app.ui.review.ReviewScreen
+import com.talkglove.app.ui.review.ReviewViewModel
 import com.talkglove.app.ui.conversation.ConversationScreen
 import com.talkglove.app.ui.conversation.ConversationViewModel
 import com.talkglove.classifier.Transcript
@@ -55,6 +57,7 @@ enum class Tab(val label: String, val glyph: String) {
     TRANSLATE("Translate", "🤟"),
     CONVERSATION("Talk", "💬"),
     MONITOR("Monitor", "📈"),
+    REVIEW("Review", "⏪"),
     CALIBRATE("Calibrate", "🎚"),
 }
 
@@ -67,6 +70,8 @@ fun TalkGloveApp() {
     val translate: TranslateViewModel = viewModel(factory = TranslateViewModel.Factory)
     val calibrate: CalibrateViewModel = viewModel(factory = CalibrateViewModel.Factory)
     val conversation: ConversationViewModel = viewModel(factory = ConversationViewModel.Factory)
+    val review: ReviewViewModel = viewModel(factory = ReviewViewModel.Factory)
+    val reviewState by review.state.collectAsStateWithLifecycle()
     val state by monitor.state.collectAsStateWithLifecycle()
     val translateState by translate.state.collectAsStateWithLifecycle()
     val calibrateState by calibrate.state.collectAsStateWithLifecycle()
@@ -77,6 +82,9 @@ fun TalkGloveApp() {
     val context = LocalContext.current
     val replayLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) monitor.connectReplay(uri, displayName(context, uri))
+    }
+    val reviewLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) review.loadCsv(uri, displayName(context, uri))
     }
     val replayError by monitor.replayError.collectAsStateWithLifecycle()
 
@@ -122,6 +130,7 @@ fun TalkGloveApp() {
                 Tab.TRANSLATE -> TranslateScreen(state, translateState, translate, monitor, monitor.simulatorPoses, connectGlove)
                 Tab.CONVERSATION -> ConversationScreen(conversation, Transcript.display(translateState.transcript))
                 Tab.MONITOR -> MonitorScreen(state, monitor, connectGlove)
+                Tab.REVIEW -> ReviewScreen(reviewState, review) { reviewLauncher.launch(arrayOf("text/*", "application/octet-stream")) }
                 Tab.CALIBRATE -> CalibrateScreen(state, calibrateState, calibrate, monitor, monitor.simulatorPoses)
             }
         }

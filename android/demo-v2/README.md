@@ -26,11 +26,14 @@ The simulator and the HC-05 link both produce raw text lines, so every frame goe
 
 ## Screens
 
-The app has a bottom bar with **Translate**, **Monitor** and **Calibrate**. The source chip in the top bar (Simulator / HC-05) is always visible.
+The app has a bottom bar with **Translate**, **Talk**, **Monitor**, **Review** and **Calibrate**. The top bar always shows who is wearing the glove (profile chip) and the source (Simulator / HC-05 / recording).
 
 - **Monitor** (Milestone 1): live flex bars with the 72-384 band and the 293 flat line, IMU values, and link stats (rate, lost, bad, out-of-order, resets, out-of-envelope frames, longest gap). It also has the 10-minute drop test (12,000 frames at 20 Hz) and simulator fault injection (2 % drops, 1 % corrupt lines).
-- **Translate** (Milestone 2): the current sign with match distance and margin, the sentence so far, live finger bend, and speech (auto-speak or a Speak button). The CLEAR gesture empties the sentence.
-- **Calibrate** (Milestone 2): flat hand, then fist, 2 s each after a countdown. Per-finger counts are checked (each finger must drop at least 40 counts) and saved. Labelled 2 s recordings export as CSV in the `tools/collect.py` layout, including the calibration runs as `CAL_FLAT` and `CAL_FIST`.
+- **Translate** (Milestones 2 and 5): the current sign and live finger bend. Signs build a sentence (letters run together into a word) with Done, Speak, Undo and Clear. Speech can follow each sign, the whole sentence, or be off, and a pause of 2 to 5 s can finish the sentence by itself. Finished sentences stay in an Earlier list. **Show** puts the sentence full screen for the listener. **Show why** explains each reading: the reason for a rejection, every finger against the closest shape, hold progress, and the IMU against the nod and wave thresholds. The CLEAR gesture throws the sentence away.
+- **Talk** (Milestone 5): a two-way conversation. Signed sentences and the hearing person's speech (Android speech recognition, with live partial text) appear in one thread. Listen can start by itself after each signed sentence.
+- **Review** (Milestone 5): a timeline of the last 10 minutes of any source, or a labelled CSV, with flex and gyro graphs, the committed signs, play and scrub, and for CSVs, takes the recognizer missed in red with jumps between them.
+- **Profiles** (Milestone 5): each person keeps their own calibration; switch, add, rename or remove from the top-bar chip.
+- **Calibrate** (Milestones 2 and 5): a **guided session** asks for every sign twice in a random order, records it and shows per-sign accuracy for this person on the phone. Calibration is flat hand, then fist, 2 s each after a countdown. Per-finger counts are checked (each finger must drop at least 40 counts) and saved. Labelled 2 s recordings export as CSV in the `tools/collect.py` layout, including the calibration runs as `CAL_FLAT` and `CAL_FIST`.
 - With the simulator, Translate and Calibrate have a pose picker to hold any of the 15 signs. Calibration poses the simulated hand by itself.
 
 ## Connecting the glove (HC-05)
@@ -56,6 +59,7 @@ The app never scans, so it asks for neither `BLUETOOTH_SCAN` nor location. Bluet
 2. **Calibration with CSV export, `:classifier`, Live Translate with TTS.** Done, on the simulator.
 3. **HC-05 over Bluetooth Classic RFCOMM.** Done in the app: `BLUETOOTH_CONNECT`, a picker for paired devices, and automatic reconnect. Still to verify on real hardware.
 4. **Tuning.** Hardware-free part done: a simulated-wearer accuracy report, a CSV evaluator for real recordings, CSV replay in the app, and review fixes (gyro offset, orientation-proof movement trigger, glitch-proof drop counter), and a virtual glove that runs the real firmware. Tuning on the real glove waits for hardware.
+5. **Demo features.** Sentence builder, why view, per-person profiles, guided session with an on-phone accuracy report, Talk mode and the Review timeline. Done on the simulator. Custom signs, a 3D hand and gesture shortcuts wait for the real glove.
 
 ## Accuracy report
 
