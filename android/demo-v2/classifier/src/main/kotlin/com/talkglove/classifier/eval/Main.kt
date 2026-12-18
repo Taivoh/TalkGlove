@@ -11,8 +11,14 @@ import java.io.File
  *   ./gradlew :classifier:evaluate                                  simulated wearers
  *   ./gradlew :classifier:evaluate --args="../../data/session1.csv"  real recordings
  *   ./gradlew :classifier:evaluate --args="--tg1 glove.tg1 labels.csv" virtual_nano output (firmware in the loop)
+ *   ./gradlew :classifier:evaluate --args="--compare"               app vs Rev 2.4 dead-zone recognizer
  */
 fun main(args: Array<String>) {
+    if (args.firstOrNull() == "--compare") {
+        val users = args.getOrNull(1)?.toInt() ?: 30
+        print(MethodComparison.render(SimulatedTrials.generate(users = users, repsPerSign = 5, nonSignCodes = SimulatedTrials.NON_SIGN_CODES)))
+        return
+    }
     val trials = if (args.firstOrNull() == "--tg1") {
         require(args.size == 3) { "usage: --tg1 <glove.tg1> <labels.csv>" }
         val log = FirmwareLog.parse(File(args[1]).readText(Charsets.ISO_8859_1), File(args[2]).readText())
