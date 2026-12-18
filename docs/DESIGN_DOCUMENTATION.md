@@ -5,7 +5,7 @@ Arduino Nano A000005 · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Cla
 
 **Revision:** 2.4 · **Updated:** 18 December 2026 · **Author:** Ilia State University CE490A TalkGlove Project Team
 
-> Converted to Markdown from `TalkGlove_Design_Documentation_Rev_2_4_with_UserGuide.pdf`. Figures (including the Appendix A user-guide figures U1–U4) are in [`design-figures/`](./design-figures). Page numbers in the text refer to the original PDF.
+> Converted to Markdown from `TalkGlove_Design_Documentation_Rev_2_4_with_TechDetail.pdf`. Figures (including the Appendix A user-guide figures U1–U4) are in [`design-figures/`](./design-figures). Page numbers in the text refer to the original PDF.
 >
 > **Repository status vs. this document (18 Dec 2026):** the text below is the Rev 2.4 document as written. Since it was drafted, the repository has gained a first firmware sketch, [`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino) (TG1 at 20 Hz over USB serial at 115,200 baud; HC-05 at 38,400 baud not wired in yet), and the Android companion app, [`android/demo-v2`](../android/demo-v2/), with the HC-05 Bluetooth link, recognition and speech. Neither has been tested on hardware yet; both have been run against the simulator and the virtual glove.
 
@@ -23,7 +23,9 @@ Arduino Nano A000005 · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Cla
 | 11–14 | [Recognition target and sign list](#recognition-target-and-reject-path); [firmware/calibration](#firmware-and-calibration-plan); [raw-monitor app](#android-raw-sensor-monitor) |
 | 14–16 | [Assembly checks and power supply](#assembly-and-verification-checklist); [risks/safety](#engineering-risks-and-troubleshooting); [team assignments](#team-responsibilities) |
 | 16 | [Numbered technical references](#technical-references) |
-| 17–18 | [Planned User Guide (Appendix A)](#appendix-a-planned-user-guide) |
+| 17–21 | [Firmware timing](#firmware-timing-budget); [MPU6050 setup](#mpu6050-register-configuration); [flex resolution](#flex-sensor-resolution-and-filtering); [recognition](#recognition-logic); [app](#android-app-architecture) |
+| 22–23 | [Requirements and acceptance targets](#requirements-and-acceptance-targets); [test and evaluation plan](#test-and-evaluation-plan) |
+| 24–25 | [Planned User Guide (Appendix A)](#appendix-a-planned-user-guide) |
 
 ---
 
@@ -210,6 +212,16 @@ The MPU6050 combines a three-axis accelerometer and three-axis gyroscope. It can
 
 > No MPU6050 board, I²C scan, axis check, calibration, or physical motion test has been performed for this Nano revision.
 
+#### MPU6050 register settings (details in [MPU6050 register configuration](#mpu6050-register-configuration))
+
+| Register | Value | Setting |
+| :--- | :--- | :--- |
+| PWR_MGMT_1 (0x6B) | 0x01 | Wake from sleep; X-gyro PLL clock |
+| SMPLRT_DIV (0x19) | 0x09 | 100 Hz internal sample rate |
+| CONFIG (0x1A) | 0x05 | Low-pass filter about 10 Hz (about 14 ms delay) |
+| GYRO_CONFIG (0x1B) | 0x08 | ±500 °/s; mdps = raw × 2000 ÷ 131 |
+| ACCEL_CONFIG (0x1C) | 0x08 | ±4 g; mg = raw × 125 ÷ 1024 |
+
 ---
 
 ## HC-05 Classic SPP and Android data path
@@ -317,6 +329,14 @@ The first firmware version will emit raw sensor telemetry only. No firmware has 
 Record relaxed and comfortable-bent readings per finger, repeat several trials, keep the glove sensor orientation fixed, and inspect for sensor hysteresis and noise. Measure AVCC with a meter and use the measured value when converting counts to volts; do not assume exactly 5.000 V. Use raw counts until the meter comparison is documented. Because the dividers are ratiometric to AVCC, calibration is stored in raw counts.
 
 > Firmware is TO BE IMPLEMENTED. The first version will not save calibration on the Nano, filter or normalize channels, classify gestures, or send recognized labels. Calibration readings will be taken as raw counts and exported to CSV from the Android app. The proposed 50 ms sampling period is a design target, not measured timing. Acceptance criterion: compile for Arduino Nano (ATmega328P) and record the IDE/core version, warnings and flash/RAM use.
+
+#### Timing budget per 50 ms frame (calculated; details in [Firmware timing budget](#firmware-timing-budget))
+
+| Stage | Worst case | Share |
+| :--- | :--- | :--- |
+| ADC reads + MPU6050 I²C burst + formatting | ≈3.3 ms | 7% |
+| HC-05 SoftwareSerial send, 100-byte line | 26.0 ms | 52% |
+| Slack before the next frame | ≈20.7 ms | 41% |
 
 ---
 
@@ -441,6 +461,249 @@ Sources are numbered by first technical topic and identify which specific claims
 
 ---
 
+## Firmware timing budget
+
+Calculated for one 50 ms TG1 frame on a 16 MHz Nano. The sketch exists ([`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino)) and runs on the virtual glove, but it has not been timed on a real Nano yet.
+
+The firmware sends one TG1 line every 50 ms. It reads all five fingers and the MPU6050 at the start of each frame, so every field in a line describes the same moment to within about 3 ms, then formats and sends the line.
+
+![Figure 14. Calculated time use inside one frame](./design-figures/fig14-frame-timing.jpg)
+
+*Figure 14. Calculated time use inside one frame for the longest possible line and a typical line.*
+
+| Stage | Calculation | Time | Share of 50 ms |
+| :--- | :--- | :--- | :--- |
+| ADC, 5 fingers | 10 conversions (each channel read twice, first read thrown away) × 13 ADC clocks at 125 kHz (prescaler 128) = 1.04 ms, plus call overhead | ≈1.1 ms | 2% |
+| MPU6050 read | One 14-byte burst from register 0x3B: about 156 bit times at 100 kHz, plus Wire library overhead | ≈1.7 ms | 3% |
+| Formatting | Integers printed field by field; no `String` objects and no floats | ≈0.5 ms (estimate) | 1% |
+| HC-05 send | 100 bytes × 10 bits ÷ 38,400 baud (field-allowance worst case; the longest line the value ranges can actually produce is 94 bytes, 24.5 ms). A typical 63-byte line takes 16.4 ms | 26.0 ms | 52% |
+| Total / slack | Work in the worst case, then idle time until the next frame starts | ≈29.3 / 20.7 ms | 59% / 41% |
+
+### What the blocking send means
+
+- **Program time.** SoftwareSerial sends one bit at a time in software, so the program waits for the whole line (up to 26 ms). Everything else must fit in the other 24 ms, and it does, with about 21 ms to spare.
+- **Interrupts.** Interrupts are switched off for each byte (about 0.26 ms) and back on between bytes, not for the whole line. Timer0 overflows every 1.024 ms and one missed overflow is held until interrupts return, so `millis()` should not lose time at 38,400 baud. At 9,600 baud a byte takes 1.04 ms and ticks could be lost, another reason that rate was rejected.
+- **Receiving on D2.** SoftwareSerial cannot send and receive at the same time, so bytes arriving from the phone during a send are lost. Version 1 is one-way (glove to phone), so nothing is lost. A later phone-to-glove command would need to be repeated until the glove confirms it.
+- **Keeping 20 Hz.** The loop waits for a fixed schedule (next frame time + 50 ms) instead of `delay(50)`, so the work time does not stretch the period. If the loop falls a whole period or more behind, the missed frames are skipped and their sequence numbers are used up, so the phone sees the gap and the uptime agrees with it.
+- **I²C speed and timeout.** 400 kHz would save about 1.2 ms but is not needed. 100 kHz is the Wire default and leaves more margin for the breakout's pull-ups and level shifters. `Wire.setWireTimeout(3000, true)` stops a loose I²C wire from hanging `loop()`: the IMU fields read 0 and the sketch retries the MPU6050 once per second.
+
+> **To measure in bring-up step 7:** record `micros()` at each stage boundary for 1,000 frames and report the slowest frame, and compare `uptime_ms` with the phone clock over the 10-minute stream to confirm that `millis()` does not drift.
+
+---
+
+## MPU6050 register configuration
+
+Register values for the direct 14-byte read without a driver library. Implemented in the firmware; not yet tried on a real MPU6050.
+
+At startup the firmware checks WHO_AM_I at I²C address 0x68, wakes the MPU6050 and writes four setup registers. Every frame it then reads the 14 data bytes in one burst, as timed above. The INT pin stays unconnected: with a 100 Hz internal rate and a 10 Hz filter, polling always finds a fresh, filtered sample.
+
+| Register | Address | Value | Setting | Why |
+| :--- | :--- | :--- | :--- | :--- |
+| WHO_AM_I | 0x75 | read 0x68 | Startup check | Confirms the right chip answers at address 0x68 before anything is written; otherwise the IMU fields stay 0 and init is retried once per second |
+| PWR_MGMT_1 | 0x6B | 0x01 | Wake from sleep; clock from the X-gyro PLL | The chip starts asleep; the datasheet recommends a gyro clock over the internal 8 MHz oscillator for stability |
+| SMPLRT_DIV | 0x19 | 0x09 | Sample rate 1 kHz ÷ (1 + 9) = 100 Hz | Five new samples per 50 ms frame, so each read is at most 10 ms old |
+| CONFIG | 0x1A | 0x05 | Low-pass filter DLPF_CFG = 5: about 10 Hz bandwidth, about 14 ms delay | 20 Hz sampling can only follow motion up to 10 Hz; the filter removes faster shake that would alias. Hand signs move slower |
+| GYRO_CONFIG | 0x1B | 0x08 | ±500 °/s range, 65.5 counts per °/s | Fast wrist turns and waves can pass 250 °/s; 500 keeps headroom |
+| ACCEL_CONFIG | 0x1C | 0x08 | ±4 g range, 8,192 counts per g | Quick hand moves can pass 2 g; resolution is still 0.12 mg |
+| Data | 0x3B–0x48 | read 14 bytes | Accel X, Y, Z, temperature, gyro X, Y, Z (16-bit, high byte first) | One burst keeps all six axes from the same sample; temperature is not sent |
+
+### Scaling to TG1 units
+
+The Nano converts the raw readings to the TG1 units with whole-number math, because floating point is slow on the ATmega328P. On the Nano an `int` is 16 bits, so each product is done as a 32-bit `long`. Division rounds toward zero, which loses less than one TG1 unit.
+
+| TG1 field | Raw to TG1 | Range | Fits the TG1 field? |
+| :--- | :--- | :--- | :--- |
+| ax, ay, az (mg) | raw × 1000 ÷ 8192, done as `(long) raw × 125 ÷ 1024` | −4,000 to +3,999 mg in whole mg | "−4000" is 5 characters; TG1 allows 6 |
+| gx, gy, gz (mdps) | raw × 1000 ÷ 65.5, done as `(long) raw × 2000 ÷ 131` | −500,274 to +500,259 mdps; step 15.3 mdps | "−500274" is 7 characters; TG1 allows 8 |
+
+### Why these choices
+
+- **Range against resolution.** The wider ranges halve the resolution, but 15 mdps and 0.12 mg are far below what a moving hand produces, while clipping during a fast YES nod or a wave would destroy the feature the recognizer needs.
+- **Filter delay.** The 10 Hz filter adds about 14 ms of delay, which is small next to the 300–700 ms hold time for a sign.
+- **Offsets.** The datasheet allows a zero-rate offset of about ±20 °/s for the gyroscope and about ±50 mg (X, Y) and ±80 mg (Z) for the accelerometer [4]. The Nano sends uncorrected values. The app never needs them removed: it judges motion by how much each axis varies around its own 1 s mean, so a constant offset (and gravity) cancels out (see [Recognition logic](#recognition-logic)).
+- **Axes.** Which glove direction each axis points to is set by how the breakout is mounted, and is recorded in bring-up step 6.
+
+> **Source.** Register addresses and filter settings come from TDK InvenSense, *MPU-6000/MPU-6050 Register Map and Descriptions*, RM-MPU-6000A-00. It is cited here because the reference list is full; reference [4] covers the chip's electrical specifications.
+
+---
+
+## Flex sensor resolution and filtering
+
+Calculated from the 5 V divider in [Calculated divider range](#calculated-divider-range-not-measured). Noise and the bend-to-resistance relationship are assumptions until bring-up step 5.
+
+```
+N = 1024 × 10 kΩ / (R_flex + 10 kΩ)
+```
+
+The reading N is a curve in R_flex, so each extra kΩ of bend moves the count less as the finger closes. If resistance rises evenly with bend angle, a half-bent finger already reads 61–79% of the way from flat to fist in raw counts (Figure 15, left). Converting each count back to resistance first makes the scale even (right), so the recognizer works in resistance, as described under [Recognition logic](#recognition-logic). On firmware streams from the virtual glove this raised accuracy from about 82% to about 96–98%.
+
+![Figure 15. Calculated ADC counts and resistance-normalized finger value against bend](./design-figures/fig15-flex-resolution.jpg)
+
+*Figure 15. Calculated ADC counts and resistance-normalized finger value against bend, for sensors at both ends of the datasheet bend range.*
+
+| Quantity | Value | Basis |
+| :--- | :--- | :--- |
+| One ADC count | 4.88 mV at 5 V. Decisions use counts, so the exact rail voltage does not matter | Calculation |
+| Sensitivity | 8.4 counts per kΩ when flat (25 kΩ), 3.4 at 45 kΩ, 0.56 at 125 kΩ | Slope of the divider curve |
+| Counts over a 90° bend | 107 counts (sensor reaching 45 kΩ) to 217 counts (reaching 125 kΩ): about 1.2–2.4 counts per degree on average | Assumes the bend reaches the datasheet range [5] |
+| Expected noise | About ±2 counts | Assumption from the ADC accuracy [2]; measure in step 5 |
+| Noise in bend units | ±0.025 of the 0–1 bend scale near fist for nominal sensors; up to ±0.042 for a worst-case tolerance sensor (32.5 kΩ flat, 45 kΩ bent) and ±0.049 for the smallest span the app accepts | After conversion back to resistance |
+| Margin to beat | Half the distance between neighbouring S, H and B codes (0.25 per finger) and the 0.3 reject margin | Recognition logic below |
+
+### What the 0.1 µF capacitor does
+
+Each node sees R_flex ∥ 10 kΩ = 6.36–9.26 kΩ, so with 0.1 µF the time constant is 0.64–0.93 ms and the cutoff is about 172–250 Hz. The node settles within about 5 ms of a bend, well inside one 50 ms frame, so the capacitor adds no visible lag. It holds the node steady while the ADC's 14 pF sampling capacitor charges, so the charge-sharing error is about 0.05 count. It is not an anti-alias filter at 20 Hz: anything above 10 Hz folds back. Mains hum at 50 Hz would appear as a 10 Hz ripple (50 − 2 × 20). If step 5 shows hum, a later firmware version could average several reads per channel, or a 1 µF capacitor (cutoff about 17–25 Hz) could be tried.
+
+> **Verdict.** Electrically, S, H and B can be told apart: even the worst-case noise (±0.049) is under a fifth of the 0.25 half-step between codes. The open questions are physical: how far each finger bends its sensor, whether resistance really rises evenly with angle, sensor hysteresis, glove slip and the thumb's different bend line. Half-bent (H) is the weakest state and should be checked first in bring-up step 5.
+
+---
+
+## Recognition logic
+
+What the Android app ([`android/demo-v2`](../android/demo-v2/), module `:classifier`) does. Every threshold is a starting value to tune on the first recorded sessions; it has been tested on the simulator and the virtual glove, not on a real glove.
+
+**Bend per finger.** Calibration records each finger's flat and fist readings (2 s each). Every frame, the app turns each count back into the sensor's resistance (no supply voltage is needed) and scales it to a 0–1 bend value b, then averages b over 5 frames (250 ms):
+
+```
+R = 10 kΩ × (1023 / N − 1)          b = clamp( (R − R_flat) / (R_fist − R_flat), 0, 1 )
+```
+
+The app uses 1023 where the divider section uses 1024; the difference is under one count and cancels in b. If a finger drops fewer than 40 counts from flat to fist, the app asks for that finger to be calibrated again.
+
+**Hand shape.** Each sign in the list has a finger code (S = 0, H = 0.5, B = 1 per finger). The app picks the code nearest to the five b values by summed distance (L1), as the offline `tools/recognize.py` does. The result is UNKNOWN if the nearest code is more than 1.0 away, or if the second-nearest is less than 0.3 further away. A plain fist (all B) is added as a shape, for YES. The open-hand family (index to little S) and the fist family ignore the thumb on purpose, so B, 5, HELLO and clear text share one gate and the thumb then separates B from 5.
+
+**Motion.** Judged every frame over the last 1 s (20 frames) of IMU data, once at least 8 frames are in the window. Each axis is measured as its spread (standard deviation) around its own 1 s mean. That is a high-pass: gravity and the gyro offset are constant over the window, so they cancel at any hand tilt, and nothing has to be subtracted.
+
+| Motion | Rule (default values) |
+| :--- | :--- |
+| NOD | Gyro spread on the nod axis (X) ≥ 40 °/s and at least 1.5 × either other axis |
+| WAVE | Gyro spread on the wave axis (Z) ≥ 50 °/s and at least 1.5 × either other axis |
+| MOVING | Any gyro axis spread ≥ 30 °/s, or any accelerometer axis spread ≥ 80 mg |
+| STILL | None of the above |
+
+There is no separate trigger: the window slides every frame, so a straight outward push with a steady wrist still shows up as accelerometer spread. A trigger on the magnitude |a| was tried and dropped, because a push at right angles to gravity hardly changes |a| (0.3 g sideways moves |a| by only 0.045 g).
+
+**Decision.**
+
+| Hand shape | Motion | Result |
+| :--- | :--- | :--- |
+| Open hand (thumb any state) | WAVE | Clear text |
+| Open hand (thumb any state) | NOD or MOVING | HELLO |
+| Open hand | STILL | B (thumb bent) or 5 (thumb straight) |
+| Fist | NOD | YES |
+| Fist | STILL | A |
+| Fist | WAVE or MOVING | UNKNOWN |
+| Any other listed shape | STILL or MOVING | That sign |
+| Any other listed shape | NOD or WAVE | UNKNOWN (the hand is not holding a sign) |
+| No shape accepted (reject rule) | Any | UNKNOWN, except that motion alone still decides HELLO, clear text and YES within the open-hand and fist families |
+
+**Hold.** A result must hold for 300 ms (6 frames) to count, or 700 ms (14 frames) for still B, 5 and A and for HELLO, so that the motion signs that start from those shapes have time to show. Each sign is committed once; repeating it needs a break in between. UNKNOWN is shown but never spoken. On the virtual glove, moving signs commit in a median of 0.6–1.0 s.
+
+> **Not on the list.** J would use the I shape (little finger up) with a roll of about 90° one way; Z would use the index finger alone with three yaw strokes of alternating direction. Neither is implemented.
+
+![Figure 16. Decision states as first proposed](./design-figures/fig16-decision-states.jpg)
+
+*Figure 16. Decision states as first proposed in Rev 2.4 (S/H/B dead zones, a 60 °/s motion trigger and a 400 ms hold). The app replaced them with the nearest-shape match, the sliding motion window and the hold times described above.*
+
+---
+
+## Android app architecture
+
+The app is in [`android/demo-v2`](../android/demo-v2/): Kotlin with Jetpack Compose and Coroutines, for Android 8.0 (API 26) and later. Everything after the source works the same with the real glove or the built-in simulator, so the parser, counters and classifier are unit-tested on the JVM without hardware, and recorded logs can be replayed.
+
+![Figure 17. Proposed app blocks and data flow](./design-figures/fig17-app-architecture.jpg)
+
+*Figure 17. App blocks and data flow as first proposed. The app keeps this structure in three modules: `:tg1` (protocol, parser, link counters, simulator), `:classifier` and `:app` (sources, screens, speech). The tabs are Translate, Monitor and Calibrate.*
+
+### Link counters
+
+| Counter | What it counts | Used for |
+| :--- | :--- | :--- |
+| bad | Lines that arrive but fail: tag is not TG1, not 14 fields, a field is not an integer or out of range, or the line is over 192 bytes (the frame budget) | Shows garbled data: wrong baud, wiring or level problems |
+| lost | Sum of (sequence − last sequence − 1) whenever the sequence jumps forward and the glove's uptime agrees with the jump | Lost-line rate in the 10-minute phone test = lost ÷ (received + lost) |
+| seq glitches | Forward jumps that the uptime does not back up (between 0.5× and 1.5× the jump + 2 frames), e.g. one corrupted digit that still parses. Not counted as lost, and the expected sequence follows the uptime | Stops one garbled number from inflating the lost count |
+| resets | Sequence and uptime both go backwards | Logged, not counted as lost |
+| out of order | Sequence goes backwards while uptime does not | Logged |
+
+> **Why the counters are separate.** A garbled line raises *bad* (and the next good line may show *lost*), while a line lost in the air raises only *lost*. Comparing the two tells a wiring or baud fault apart from a weak radio link during the 10-minute phone test.
+
+### Recording CSV
+
+Calibration and labelled recordings are exported through Android's document picker (`CreateDocument`), so no storage permission is needed on Android 10 and later. Values stay in raw counts, mg and mdps, as the calibration plan requires; the classifier converts counts to resistance when it loads a calibration. One row per frame, in the `tools/collect.py` layout:
+
+| Column | Content |
+| :--- | :--- |
+| user | Anonymous signer code |
+| sign | Label: a sign, UNKNOWN, or `CAL_FLAT` / `CAL_FIST` for the calibration runs |
+| rep | Repetition number |
+| seq … gz_mdps | The TG1 fields as received (sequence, uptime, five flex counts, six IMU values) |
+
+---
+
+## Requirements and acceptance targets
+
+Every value below is a target for future testing, not a result. Nothing has been measured on hardware yet.
+
+The table turns the design into checkable goals. "Doc" means the value already appears elsewhere in this document; "Proposed" means it is new and needs team and advisor approval. Test IDs (T1–T7) refer to the [test plan](#test-and-evaluation-plan).
+
+| ID | Requirement | Target | Source | How verified |
+| :--- | :--- | :--- | :--- | :--- |
+| R1 | Vocabulary | 10–15 approved signs, including UNKNOWN as an output | Doc | Approved sign list, after advisor review |
+| R2 | Recognition accuracy, static signs | At least 85% correct per signer after calibration | Proposed | T5 confusion matrix |
+| R3 | Recognition accuracy, moving signs | At least 70% correct (YES, HELLO, clear text) | Proposed | T5 confusion matrix |
+| R4 | Wrong word shown | At most 5% of valid attempts | Proposed | T5: off-diagonal cells |
+| R5 | UNKNOWN on valid signs | At most 15% of valid attempts | Proposed | T5: UNKNOWN column |
+| R6 | Reject of non-list hand shapes | At least 80% shown as UNKNOWN | Proposed | T5 reject trials |
+| R7a | Delay, static sign formed to word shown | At most 1.0 s, including the 300–700 ms hold (about 0.5 s end to end for most signs) | Proposed | T6 latency log |
+| R7b | Delay, moving sign started to word shown | At most 1.4 s (needs most of the 1 s motion window) | Proposed | T6 latency log |
+| R8 | Telemetry rate | 20 Hz (one TG1 line every 50 ms) at 38,400 baud | Doc | T2 sequence and time stamps |
+| R9 | Link reliability | At most 1% lost lines in a 10-minute stream | Doc test, proposed limit | T2 10-minute stream |
+| R10 | Bluetooth range | Reliable link (R9) at 3 m, phone in pocket or hand | Proposed | T2 range test |
+| R11 | Supply current and runtime | At most 150 mA; about 21 h calculated; 2-hour run with no power-bank shutoff | Doc | T3 USB meter and 2-hour run |
+| R12 | Calibration time | About 30 s per session | Proposed (user guide) | T4 timed calibration |
+| R13 | Electrical safety | ADC nodes within 0–5 V; no unexpected heating | Doc | T1 meter checks (steps 1–8) |
+
+> **Note on the proposed numbers.** The accuracy, delay, range and reject targets are starting points chosen for a five-sensor glove with a small vocabulary. They should be agreed with the advisor before testing begins and may be revised once bench data exists; any revision will be recorded with its reason.
+
+---
+
+## Test and evaluation plan
+
+Planned tests only. No hardware test has been run and no result is claimed.
+
+Tests follow the evidence-gated bring-up order: no recognition testing starts until steps 1–9 of the bring-up checklist have passed. Each test names the requirements it checks.
+
+### Test stages
+
+| Test | What is done | Checks |
+| :--- | :--- | :--- |
+| T1 Bench bring-up | Steps 1–8 of the bring-up checklist: rail, divider nodes, ADC channels, IMU axes, UART levels | R13; all meter readings recorded |
+| T2 Link and range | 10-minute TG1 stream to a serial terminal app, then to the TalkGlove app; repeat at 1 m and 3 m | R8, R9, R10 |
+| T3 Power | USB meter current during streaming; 2-hour run on the power bank | R11 |
+| T4 Calibration | Flat and fist readings per finger, repeated after re-wearing; time each calibration | R12; spread recorded per finger |
+| T5 Recognition | Protocol below; confusion matrix with an UNKNOWN column | R1–R6 |
+| T6 Delay | App log time stamps from the first frame of a sign to the word on screen | R7a, R7b: median and slowest 5% |
+| T7 End-to-end session | One full session per signer following the planned user guide | All targets; issues logged |
+
+### Recognition protocol (proposed)
+
+| Item | Plan |
+| :--- | :--- |
+| Signers | At least 4 (team members); more volunteers only with written consent |
+| Sessions | 3 per signer on different days; the glove is taken off, re-worn and recalibrated each time |
+| Tries | 10 per sign per session in random order, plus 10 tries of 2 hand shapes that are not in the list (reject test) |
+| Total | About 1,800 sign attempts and 240 reject attempts for 15 signs (4 × 3 × 10 × 15, and 4 × 3 × 10 × 2), of which 1,200 and 160 (sessions 2–3) are scored |
+| Tuning vs. testing | Thresholds are set from session 1 only; sessions 2–3 are used for scoring. A leave-one-signer-out check shows how well the rules carry over to a new hand |
+| Recorded data | Raw TG1 logs (CSV), calibration file, phone model and Android version, glove-fit notes |
+
+### Metrics and pass rule
+
+Results will be reported as a 15 × 16 confusion matrix (true sign by shown word, plus UNKNOWN), per-sign and per-signer accuracy, wrong-word rate, UNKNOWN rate, reject rate, median and slowest-5% delay, and lost-line percentage. The system passes when R2–R11 are met on sessions 2–3. A sign that stays below its accuracy target, or is often confused with one other sign, will be replaced, as the sign list already allows.
+
+> **Honesty rule.** All tables in the final report will state the number of signers, sessions and attempts behind each figure, and will keep the raw logs so the numbers can be checked.
+
+---
+
 ## Appendix A: Planned user guide
 
 **Planned use.** Nothing has been built or tested yet. This appendix describes how the finished glove and app are meant to be used.
@@ -483,7 +746,7 @@ Before the first session, the user pairs the glove in the phone's Bluetooth sett
 | :--- | :--- |
 | TalkGlove does not appear in the app's list | Check the USB cable and power bank, then pair HC-05 (or TalkGlove once renamed via `AT+NAME`) in the phone's Bluetooth settings. |
 | The app says Disconnected | Check the power bank, move the phone closer and reconnect in the app. |
-| UNKNOWN appears often | Recalibrate, then sign more slowly and hold each sign steady. |
+| UNKNOWN appears often | Recalibrate, then sign more slowly and hold each sign steady (about half a second). |
 | Wrong word appears | Straighten the glove and recalibrate. Note the confused pair of signs for the team. |
 | No speech | Turn on speech in the app and raise the phone's media volume. |
 
@@ -493,7 +756,7 @@ Before the first session, the user pairs the glove in the phone's Bluetooth sett
 
 | Revision | Changes |
 | :--- | :--- |
-| **2.4** | Flex dividers moved to the 5 V rail; divider math, schematic, checklist and power section updated. |
+| **2.4** | Flex dividers moved to the 5 V rail; divider math, schematic, checklist and power section updated. Technical detail added (firmware timing, MPU6050 registers, flex resolution, recognition logic, app architecture, requirements, test plan) and aligned with the firmware and app: tilt-proof motion window, split delay targets R7a/R7b, sequence-glitch guard, corrected gyro range and line length. |
 | 2.3 | Updated after advisor review: electrical schematic, UART rate, proposed sign list, power supply design and layout corrections. |
 
-No purchases or physical validation are recorded. No firmware or app source code has been written.
+No purchases or physical validation are recorded. The firmware and the Android app exist and have been run against the simulator and the virtual glove, not on hardware.
