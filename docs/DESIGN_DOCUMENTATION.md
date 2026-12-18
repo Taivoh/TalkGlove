@@ -6,6 +6,8 @@ Arduino Nano A000005 · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Cla
 **Revision:** 2.4 · **Updated:** 18 December 2026 · **Author:** Ilia State University CE490A TalkGlove Project Team
 
 > Converted to Markdown from `TalkGlove_Design_Documentation_Rev_2_4.pdf`. Figures are in [`design-figures/`](./design-figures). Page numbers in the text refer to the original PDF.
+>
+> **Repository status vs. this document (18 Dec 2026):** the text below is the Rev 2.4 document as written. Since it was drafted, the repository has gained a first firmware sketch, [`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino) (TG1 at 20 Hz over USB serial at 115,200 baud; HC-05 at 38,400 baud not wired in yet), and a simulator-only Android demo, [`android/demo-v1`](../android/demo-v1/), kept as a reference archive. Neither has been tested on hardware, and the Bluetooth companion app described here is still to be implemented.
 
 <img src="./design-figures/cover.jpg" alt="TalkGlove Rev 2.4 cover page" width="360">
 
