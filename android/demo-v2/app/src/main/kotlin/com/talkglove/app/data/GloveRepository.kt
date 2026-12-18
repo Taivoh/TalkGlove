@@ -3,6 +3,7 @@ package com.talkglove.app.data
 import android.os.SystemClock
 import com.talkglove.tg1.DiagnosticsSnapshot
 import com.talkglove.tg1.LinkDiagnostics
+import com.talkglove.tg1.SimPose
 import com.talkglove.tg1.SimulatorConfig
 import com.talkglove.tg1.Tg1Frame
 import com.talkglove.tg1.Tg1ParseResult
@@ -12,7 +13,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -29,7 +33,11 @@ data class GloveState(
     val simulatorConfig: SimulatorConfig = SimulatorConfig(),
     /** Pose the simulator is showing, or null when the simulator is not the source. */
     val simulatorPose: String? = null,
-)
+    /** The pose the simulator is held on, or null when it cycles through all of them. */
+    val simulatorFixedPoseId: String? = null,
+) {
+    val isSimulator: Boolean get() = simulatorPose != null
+}
 
 /**
  * Owns the active [GloveSource], parses every line and keeps [LinkDiagnostics] up to date.
@@ -49,6 +57,14 @@ class GloveRepository(
     private var latest: Tg1Frame? = null
     private var connection: ConnectionState = ConnectionState.Disconnected
     private var streamJob: Job? = null
+
+    private val _frames = MutableSharedFlow<Tg1Frame>(extraBufferCapacity = 64)
+
+    /** Every good frame, as it arrives. Used by recognition and calibration capture. */
+    val frames: SharedFlow<Tg1Frame> = _frames.asSharedFlow()
+
+    /** Poses the simulator can hold, for the pose pickers. */
+    val simulatorPoses: List<SimPose> = simulator.availablePoses
 
     private val _state = MutableStateFlow(GloveState(diagnostics = diagnostics.snapshot(clock())))
     val state: StateFlow<GloveState> = _state.asStateFlow()
@@ -91,6 +107,9 @@ class GloveRepository(
 
     fun setSimulatorConfig(config: SimulatorConfig) = onWorker { simulator.config = config }
 
+    /** Holds the simulator on one pose, or pass null to cycle through all of them. */
+    fun setSimulatorPose(id: String?) = onWorker { simulator.fixedPose = simulatorPoses.firstOrNull { it.id == id } }
+
     fun startDropTest() = onWorker { diagnostics.startTest(clock()) }
 
     fun stopDropTest() = onWorker { diagnostics.stopTest(clock()) }
@@ -100,7 +119,10 @@ class GloveRepository(
     private fun onLine(line: String) {
         val result = Tg1Parser.parse(line)
         diagnostics.onLine(result, clock())
-        if (result is Tg1ParseResult.Ok) latest = result.frame
+        if (result is Tg1ParseResult.Ok) {
+            latest = result.frame
+            _frames.tryEmit(result.frame)
+        }
         publish()
     }
 
@@ -119,6 +141,7 @@ class GloveRepository(
             diagnostics = diagnostics.snapshot(clock()),
             simulatorConfig = simulator.config,
             simulatorPose = if (streamingSim) simulator.currentPose.name else null,
+            simulatorFixedPoseId = simulator.fixedPose?.id,
         )
     }
 

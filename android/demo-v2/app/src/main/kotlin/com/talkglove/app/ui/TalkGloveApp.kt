@@ -29,8 +29,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.talkglove.app.data.ConnectionState
 import com.talkglove.app.data.SourceKind
+import com.talkglove.app.ui.calibrate.CalibrateScreen
+import com.talkglove.app.ui.calibrate.CalibrateViewModel
 import com.talkglove.app.ui.monitor.MonitorScreen
 import com.talkglove.app.ui.monitor.MonitorViewModel
+import com.talkglove.app.ui.translate.TranslateScreen
+import com.talkglove.app.ui.translate.TranslateViewModel
 
 /** The three demo screens, in bottom-bar order. */
 enum class Tab(val label: String, val glyph: String) {
@@ -42,10 +46,14 @@ enum class Tab(val label: String, val glyph: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TalkGloveApp() {
-    // Milestone 1: the Monitor is the only working screen, so the app opens on it.
-    var tab by rememberSaveable { mutableStateOf(Tab.MONITOR) }
+    // The demo starts on Live Translate.
+    var tab by rememberSaveable { mutableStateOf(Tab.TRANSLATE) }
     val monitor: MonitorViewModel = viewModel(factory = MonitorViewModel.Factory)
+    val translate: TranslateViewModel = viewModel(factory = TranslateViewModel.Factory)
+    val calibrate: CalibrateViewModel = viewModel(factory = CalibrateViewModel.Factory)
     val state by monitor.state.collectAsStateWithLifecycle()
+    val translateState by translate.state.collectAsStateWithLifecycle()
+    val calibrateState by calibrate.state.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -75,9 +83,9 @@ fun TalkGloveApp() {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                Tab.TRANSLATE -> ComingSoon("Live Translate and speech", "Milestone 2")
+                Tab.TRANSLATE -> TranslateScreen(state, translateState, translate, monitor, monitor.simulatorPoses)
                 Tab.MONITOR -> MonitorScreen(state, monitor)
-                Tab.CALIBRATE -> ComingSoon("Per-finger calibration and CSV export", "Milestone 2")
+                Tab.CALIBRATE -> CalibrateScreen(state, calibrateState, calibrate, monitor, monitor.simulatorPoses)
             }
         }
     }
@@ -114,21 +122,5 @@ private fun SourceChip(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ComingSoon(title: String, milestone: String) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Text(
-            "Arrives in $milestone.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

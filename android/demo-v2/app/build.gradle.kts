@@ -26,6 +26,7 @@ android {
 
 dependencies {
     implementation(project(":tg1"))
+    implementation(project(":classifier"))
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
