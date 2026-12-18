@@ -30,9 +30,17 @@ data class Realism(
  * Calibrate screen, then several sloppy reps of every sign. Deterministic for a given seed.
  */
 object SimulatedTrials {
-    fun generate(users: Int, repsPerSign: Int, seed: Long = 1, realism: Realism = Realism()): List<Trial> {
+    fun generate(
+        users: Int,
+        repsPerSign: Int,
+        seed: Long = 1,
+        realism: Realism = Realism(),
+        /** Still hand shapes that are not signs, as S/H/B codes; their trials are labelled [NOT_A_SIGN]. */
+        nonSignCodes: List<String> = emptyList(),
+    ): List<Trial> {
         val rng = Random(seed)
-        val poses = Tg1Simulator.DEFAULT_POSES.filter { it.id != "FIST" }
+        val poses = Tg1Simulator.DEFAULT_POSES.filter { it.id != "FIST" } +
+            nonSignCodes.map { SimPose.fromCode("$NOT_A_SIGN:$it", it, it) }
         val trials = mutableListOf<Trial>()
         repeat(users) { u ->
             val sim = Tg1Simulator(seed = rng.nextLong(), hand = SimHand.random(rng))
@@ -53,12 +61,22 @@ object SimulatedTrials {
                         (rng.nextLong(0, realism.maxMotionOnsetMs + 1) / 50).toInt()
                     val frames = take(sloppy.copy(motion = SimMotion.NONE), onset) +
                         take(sloppy, realism.holdFrames - onset)
-                    trials += Trial("sim$u", Sign.valueOf(p.id).csvLabel, frames, cal)
+                    val label = if (p.id.startsWith(NOT_A_SIGN)) NOT_A_SIGN else Sign.valueOf(p.id).csvLabel
+                    trials += Trial("sim$u", label, frames, cal)
                 }
             }
         }
         return trials
     }
+
+    /** Label of a trial whose hand shape is not one of the 15 signs; the right answer is UNKNOWN. */
+    const val NOT_A_SIGN = "NONE"
+
+    /**
+     * Still hand shapes outside the sign list, for the reject test (Rev 2.4 R6): one or two fingers away
+     * from a real sign, so they test the reject path where it is hardest.
+     */
+    val NON_SIGN_CODES = listOf("BSBBS", "SSSBB", "BBSBB", "BBBSB", "BBBSS", "SBSBB", "SSSSB", "BHHHB")
 
     private fun pose(id: String) = Tg1Simulator.DEFAULT_POSES.single { it.id == id }
 
