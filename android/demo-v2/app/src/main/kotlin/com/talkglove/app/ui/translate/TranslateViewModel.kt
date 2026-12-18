@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.talkglove.app.TalkGloveApplication
 import com.talkglove.app.data.CalibrationStore
+import com.talkglove.app.data.ConversationLog
+import com.talkglove.app.data.Utterance
 import com.talkglove.app.data.GloveRepository
 import com.talkglove.app.tts.Speaker
 import com.talkglove.classifier.Recognition
@@ -52,6 +54,7 @@ class TranslateViewModel(
     private val calibrationStore: CalibrationStore,
     private val speaker: Speaker,
     private val prefs: SharedPreferences,
+    private val conversation: ConversationLog,
 ) : ViewModel() {
 
     private val recognizer = Recognizer(calibrationStore.effective)
@@ -113,6 +116,7 @@ class TranslateViewModel(
         if (signs.isEmpty()) return
         if (_state.value.speakMode == SpeakMode.SENTENCE) speaker.speak(Transcript.spoken(signs))
         history.add(signs)
+        conversation.add(Utterance(fromGlove = true, text = Transcript.display(signs)))
         _state.update { it.copy(transcript = emptyList(), history = history.sentences) }
     }
 
@@ -159,7 +163,7 @@ class TranslateViewModel(
                 val app = this[APPLICATION_KEY] as TalkGloveApplication
                 TranslateViewModel(
                     app.repository, app.calibrationStore, Speaker(app as Application),
-                    app.getSharedPreferences("translate", Context.MODE_PRIVATE),
+                    app.getSharedPreferences("translate", Context.MODE_PRIVATE), app.conversation,
                 )
             }
         }

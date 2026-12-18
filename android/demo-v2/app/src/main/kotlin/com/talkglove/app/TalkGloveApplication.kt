@@ -2,6 +2,7 @@ package com.talkglove.app
 
 import android.app.Application
 import com.talkglove.app.data.CalibrationStore
+import com.talkglove.app.data.ConversationLog
 import com.talkglove.app.data.GloveRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,4 +15,7 @@ class TalkGloveApplication : Application() {
     }
 
     val calibrationStore: CalibrationStore by lazy { CalibrationStore(this) }
+
+    /** Both sides of the conversation: signed sentences and what the hearing person said. */
+    val conversation: ConversationLog by lazy { ConversationLog() }
 }

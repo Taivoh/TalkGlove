@@ -45,11 +45,15 @@ import com.talkglove.app.ui.monitor.MonitorScreen
 import com.talkglove.app.ui.monitor.MonitorViewModel
 import com.talkglove.app.ui.translate.TranslateScreen
 import com.talkglove.app.ui.common.ProfileChip
+import com.talkglove.app.ui.conversation.ConversationScreen
+import com.talkglove.app.ui.conversation.ConversationViewModel
+import com.talkglove.classifier.Transcript
 import com.talkglove.app.ui.translate.TranslateViewModel
 
-/** The three demo screens, in bottom-bar order. */
+/** The demo screens, in bottom-bar order. */
 enum class Tab(val label: String, val glyph: String) {
     TRANSLATE("Translate", "🤟"),
+    CONVERSATION("Talk", "💬"),
     MONITOR("Monitor", "📈"),
     CALIBRATE("Calibrate", "🎚"),
 }
@@ -62,6 +66,7 @@ fun TalkGloveApp() {
     val monitor: MonitorViewModel = viewModel(factory = MonitorViewModel.Factory)
     val translate: TranslateViewModel = viewModel(factory = TranslateViewModel.Factory)
     val calibrate: CalibrateViewModel = viewModel(factory = CalibrateViewModel.Factory)
+    val conversation: ConversationViewModel = viewModel(factory = ConversationViewModel.Factory)
     val state by monitor.state.collectAsStateWithLifecycle()
     val translateState by translate.state.collectAsStateWithLifecycle()
     val calibrateState by calibrate.state.collectAsStateWithLifecycle()
@@ -115,6 +120,7 @@ fun TalkGloveApp() {
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 Tab.TRANSLATE -> TranslateScreen(state, translateState, translate, monitor, monitor.simulatorPoses, connectGlove)
+                Tab.CONVERSATION -> ConversationScreen(conversation, Transcript.display(translateState.transcript))
                 Tab.MONITOR -> MonitorScreen(state, monitor, connectGlove)
                 Tab.CALIBRATE -> CalibrateScreen(state, calibrateState, calibrate, monitor, monitor.simulatorPoses)
             }

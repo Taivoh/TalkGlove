@@ -9,10 +9,17 @@
     <!-- Not required, so the app still installs on emulators and runs the simulator. -->
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
-    <!-- Android 11+ package visibility: lets the app find the text-to-speech engine. -->
+    <!-- Conversation mode: speech-to-text for the hearing person. Asked for only when they tap Listen. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Android 11+ package visibility: lets the app find the text-to-speech and speech recognition engines. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
