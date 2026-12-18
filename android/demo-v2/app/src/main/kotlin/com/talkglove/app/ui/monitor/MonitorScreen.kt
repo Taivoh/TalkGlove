@@ -57,6 +57,7 @@ fun MonitorScreen(state: GloveState, actions: MonitorViewModel, onConnectGlove: 
                 }
             }
         }
+        item { LinkHero(state) }
         item { FlexSection(state.latest) }
         item { ImuSection(state.latest) }
         item { LinkSection(state) }
@@ -72,10 +73,24 @@ fun MonitorScreen(state: GloveState, actions: MonitorViewModel, onConnectGlove: 
 private fun Section(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             content()
         }
+    }
+}
+
+/** The link at a glance: frame rate as the hero figure, with the counts that matter under it. */
+@Composable
+private fun LinkHero(state: GloveState) {
+    val d = state.diagnostics
+    val c = d.session
+    com.talkglove.app.ui.common.Section {
+        com.talkglove.app.ui.common.SectionHeader("Link")
+        com.talkglove.app.ui.common.HeroFigure(fmt("%.1f", d.rateHz), "frames/s")
+        com.talkglove.app.ui.common.StatLine(c.good.toString(), "frames received")
+        com.talkglove.app.ui.common.StatLine(c.lost.toString(), "lost (${fmt("%.2f", c.lossPercent)}%)")
+        com.talkglove.app.ui.common.StatLine(c.bad.toString(), "broken lines")
     }
 }
 

@@ -102,14 +102,14 @@ fun OnboardingFlow(
         when (step) {
             Step.WELCOME -> {
                 Spacer(Modifier.height(24.dp))
-                Text("TalkGlove", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text("Sign with the glove, and the phone turns it into text and speech.", style = MaterialTheme.typography.headlineSmall)
+                Text("TalkGlove", style = MaterialTheme.typography.displayMedium)
+                Text("Sign with the glove, and the phone turns it into text and speech.", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Hand3D(DoubleArray(5) { if (it == 2 || it == 3) 1.0 else 0.0 }, null, height = 220.dp)
                 Text(
                     "Setup takes about a minute: your name, the glove, a 10-second calibration so the app learns your hand, then three practice signs.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                Button(onClick = { step = Step.NAME }, modifier = Modifier.fillMaxWidth()) { Text("Get started") }
+                Button(onClick = { step = Step.NAME }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Get started", style = MaterialTheme.typography.titleMedium) }
             }
 
             Step.NAME -> {

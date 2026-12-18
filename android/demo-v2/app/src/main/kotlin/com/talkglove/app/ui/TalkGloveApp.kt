@@ -24,6 +24,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import com.talkglove.app.ui.theme.Tg
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,7 +121,8 @@ fun TalkGloveApp() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("TalkGlove") },
+                title = { Text("TalkGlove", style = MaterialTheme.typography.headlineLarge) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Tg.Background, scrolledContainerColor = Tg.Background),
                 actions = {
                     ProfileChip(calibrate, profiles, activeProfile, onNewPerson = { onboarding = Step.NAME })
                     SourceChip(
@@ -132,13 +136,18 @@ fun TalkGloveApp() {
             )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = Tg.Background, tonalElevation = 0.dp) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
                         icon = { Text(t.glyph, fontSize = 20.sp) },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Tg.Text, selectedTextColor = Tg.Text,
+                            unselectedIconColor = Tg.TextFaint, unselectedTextColor = Tg.TextFaint,
+                            indicatorColor = Tg.Raised,
+                        ),
                     )
                 }
             }

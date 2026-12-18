@@ -53,6 +53,12 @@ import androidx.compose.ui.unit.sp
 import com.talkglove.app.data.ConnectionState
 import com.talkglove.app.data.GloveState
 import com.talkglove.app.ui.common.Hand3D
+import com.talkglove.app.ui.common.PillBar
+import com.talkglove.app.ui.common.Section
+import com.talkglove.app.ui.common.SectionHeader
+import com.talkglove.app.ui.common.SectionLabel
+import com.talkglove.app.ui.common.SegmentedPills
+import com.talkglove.app.ui.theme.Tg
 import com.talkglove.app.ui.common.SimulatorPosePicker
 import com.talkglove.app.ui.monitor.MonitorViewModel
 import com.talkglove.classifier.Motion
@@ -116,45 +122,40 @@ fun TranslateScreen(
 @Composable
 private fun CurrentSign(ui: TranslateUiState) {
     val r = ui.recognition
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val customWord = ui.custom?.raw?.word
+    val customWord = ui.custom?.raw?.word
+    Section {
+        SectionHeader("Live sign")
+        Text(
+            customWord ?: r?.stable?.label ?: "—",
+            style = if ((customWord ?: r?.stable?.label ?: "").length > 8) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
+            color = if (customWord != null || r?.stable != null) Tg.Text else Tg.TextFaint,
+        )
+        Text(
+            if (customWord != null) "Your sign \"$customWord\"" else when (val raw = r?.raw) {
+                null -> if (r == null) "Waiting for the glove" else "Not a sign · closest ${r.shape.best.name.lowercase(Locale.US)}"
+                else -> "Reading ${raw.label}"
+            } + motionText(r?.motion),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Tg.TextSecondary,
+        )
+        PillBar(
+            (r?.shape?.confidence ?: 0.0).toFloat(),
+            r?.let { String.format(Locale.US, "%.0f%%", it.shape.confidence * 100) } ?: "0%",
+            "match",
+            badge = "✓",
+        )
+        r?.let {
             Text(
-                customWord ?: r?.stable?.label ?: "—",
-                fontSize = if ((customWord?.length ?: 0) > 8) 44.sp else 64.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = if (customWord != null || r?.stable != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                if (customWord != null) "Your sign \"$customWord\"" else when (val raw = r?.raw) {
-                    null -> if (r == null) "Waiting for frames" else "Not a sign (closest shape ${r.shape.best.name.lowercase(Locale.US)})"
-                    else -> "Reading ${raw.label}"
-                } + motionText(r?.motion),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(progress = { (r?.shape?.confidence ?: 0.0).toFloat() }, modifier = Modifier.fillMaxWidth())
-            Text(
-                r?.let {
-                    String.format(
-                        Locale.US, "match distance %.2f (reject above %.1f) · margin %.2f (reject below %.1f)",
-                        it.shape.distance, ShapeMatcher.REJECT_DIST, it.shape.margin, ShapeMatcher.REJECT_MARGIN,
-                    )
-                } ?: "",
+                String.format(Locale.US, "Distance %.2f (limit %.1f) · margin %.2f (needs %.1f)", it.shape.distance, ShapeMatcher.REJECT_DIST, it.shape.margin, ShapeMatcher.REJECT_MARGIN),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Tg.TextFaint,
             )
-            ui.shortcutProgress?.let { (command, p) ->
-                Spacer(Modifier.height(8.dp))
-                Text("Keep holding: ${command.label.lowercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
-                LinearProgressIndicator(progress = { p.toFloat() }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiary)
-            }
-            ui.shortcutNote?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary) }
-            Spacer(Modifier.height(8.dp))
-            Hand3D(r?.bend, ui.frame)
         }
+        ui.shortcutProgress?.let { (command, p) ->
+            PillBar(p.toFloat(), "Keep holding", command.label.lowercase(), badge = "⏱")
+        }
+        ui.shortcutNote?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Tg.Lilac) }
+        Hand3D(r?.bend, ui.frame, height = 240.dp)
     }
 }
 
@@ -172,7 +173,7 @@ private fun SentenceCard(ui: TranslateUiState, actions: TranslateViewModel) {
     val text = Transcript.display(ui.transcript)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Sentence", style = MaterialTheme.typography.labelLarge)
+            SectionLabel("Sentence")
             Text(
                 text.ifEmpty { "…" },
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
@@ -186,30 +187,10 @@ private fun SentenceCard(ui: TranslateUiState, actions: TranslateViewModel) {
                 TextButton(onClick = actions::clearTranscript, enabled = ui.transcript.isNotEmpty()) { Text("Clear") }
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                if (ui.ttsReady) "Speak" else "Speak (text-to-speech is not available)",
-                style = MaterialTheme.typography.labelMedium,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SpeakMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = ui.speakMode == mode,
-                        onClick = { actions.setSpeakMode(mode) },
-                        label = { Text(mode.label) },
-                        enabled = ui.ttsReady || mode == SpeakMode.OFF,
-                    )
-                }
-            }
-            Text("Finish the sentence after a pause of", style = MaterialTheme.typography.labelMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0, 2, 3, 5).forEach { s ->
-                    FilterChip(
-                        selected = ui.autoFinishSeconds == s,
-                        onClick = { actions.setAutoFinishSeconds(s) },
-                        label = { Text(if (s == 0) "Never" else "$s s") },
-                    )
-                }
-            }
+            SectionLabel(if (ui.ttsReady) "Speak" else "Speak (no text-to-speech)")
+            SegmentedPills(SpeakMode.entries, ui.speakMode, { it.label }, actions::setSpeakMode)
+            SectionLabel("Finish after a pause of")
+            SegmentedPills(listOf(0, 2, 3, 5), ui.autoFinishSeconds, { if (it == 0) "Never" else "$it s" }, actions::setAutoFinishSeconds)
             Text(
                 "The CLEAR gesture (open hand, side-to-side wave) throws the sentence away. Letters run together into one word.",
                 style = MaterialTheme.typography.bodySmall,
@@ -246,7 +227,7 @@ private fun HistoryCard(ui: TranslateUiState, actions: TranslateViewModel) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Earlier", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Text("Earlier", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = actions::clearHistory) { Text("Clear") }
             }
             ui.history.forEach { signs ->
@@ -265,7 +246,7 @@ private fun WhyCard(r: Recognition) {
     val e = Explanation.of(r)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Why", style = MaterialTheme.typography.labelLarge)
+            Text("Why", style = MaterialTheme.typography.titleMedium)
             Text(e.headline, style = MaterialTheme.typography.titleSmall)
             if (r.raw != null && r.stable != r.raw) {
                 LinearProgressIndicator(progress = { r.holdProgress.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -305,7 +286,7 @@ private fun ShortcutsCard(ui: TranslateUiState, actions: TranslateViewModel) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Gesture shortcuts", style = MaterialTheme.typography.labelLarge)
+                    Text("Gesture shortcuts", style = MaterialTheme.typography.titleMedium)
                     Text(
                         if (!ui.shortcutsOn) "Off" else ui.shortcuts.entries.joinToString(" · ") { "hold ${it.value.label}: ${it.key.label.lowercase()}" }.ifEmpty { "None set" },
                         style = MaterialTheme.typography.bodySmall,

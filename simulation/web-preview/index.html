@@ -6,9 +6,9 @@
 <title>TalkGlove app preview</title>
 <meta name="claude:search" content="A browser preview of the TalkGlove Android app for an ASL sign language glove. Pick a hand sign on the simulated glove and watch the app recognize it on a 3D hand, build a sentence, speak it, explain its reading, show live sensor data and replay the session on a timeline. Looks like a phone screen beside a glove control panel; a web demo or emulator of a mobile app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#eef1f3,#1f2327);--ink:light-dark(#0e1114,#eef1f3);--soft:light-dark(#5b6670,#9aa5ae);--line:light-dark(#c3cad0,#333a40);--phone:light-dark(#ffffff,#111416);--card:light-dark(#f1f4f6,#1c2024);--acc:#e8251a;--pri:light-dark(#0b5cad,#6cb0ff);--pric:light-dark(#dbe9f8,#17324d);--ok:light-dark(#1d7a3a,#5fd07f)}
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#eef1f3,#1f2327);--ink:light-dark(#0e1114,#eef1f3);--soft:light-dark(#5b6670,#9aa5ae);--line:light-dark(#c3cad0,#333a40);--phone:light-dark(#ffffff,#111416);--card:light-dark(#f1f4f6,#1c2024);--acc:#875BF7;--pri:light-dark(#6F4ACC,#875BF7);--pric:light-dark(#ECE6FD,#2B2440);--ok:light-dark(#1d7a3a,#5fd07f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -80,6 +80,34 @@ canvas{width:100%;height:110px;display:block}
 .sw{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
 .sw input{width:22px;height:22px;accent-color:var(--pri)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Phone screen: always the app's dark grey + purple look */
+.screen{--phone:#18181B;--card:#1F2023;--ink:#FFFEFF;--soft:#97989C;--line:#343436;--pri:#875BF7;--pric:#2B2440;--ok:#60A849;--acc:#FD7347;color:#FFFEFF;color-scheme:dark;font-family:Inter,system-ui,sans-serif}
+.screen .top{border-bottom:0;padding:16px 14px 6px}
+.screen .top b{font:700 26px/1.1 Inter,sans-serif;letter-spacing:-.02em}
+.screen .chip{border-color:#414143;border-radius:12px}
+.screen .chip.on{background:#25262A;border-color:#414143}
+.screen nav{border-top:1px solid #343436;background:#18181B}
+.screen nav button{color:#6B6B6C}
+.screen nav button.on{color:#FFFEFF;box-shadow:none;background:#25262A;border-radius:14px;margin:6px 3px}
+.screen .card{background:#1F2023;border-radius:22px;padding:16px}
+.screen .big{color:#FFFEFF;font:700 64px/1 Inter,sans-serif;letter-spacing:-.03em}
+.screen .big.off{color:#6B6B6C}
+.screen .bar{height:14px;background:#25262A;border-radius:7px}
+.screen .bar i{background:linear-gradient(90deg,#53339A,#875BF7);border-radius:7px}
+.screen .bends .col{background:#25262A;border-radius:14px}
+.screen .bends .col i{background:linear-gradient(0deg,#53339A,#875BF7);border-radius:14px}
+.screen .btn{background:#875BF7;color:#FFFEFF;border-radius:14px}
+.screen .btn.o{background:none;color:#FFFEFF;border:1px solid #414143}
+.screen .track{background:#25262A;border-radius:6px}
+.screen .track i{background:linear-gradient(90deg,#53339A,#875BF7);border-radius:6px}
+.screen .track i.bad{background:#FD7347}
+.screen .sent{font-family:Inter,sans-serif}
+.screen h2,.screen h3{font-family:Inter,sans-serif;letter-spacing:-.01em}
+.screen .show{background:#18181B;color:#FFFEFF;font-family:Inter,sans-serif}
+.screen input[type=text]{background:#25262A;border-color:#414143}
+.phone{background:#0b0b0d}
+.screen h1{color:#FFFEFF;font-family:Inter,sans-serif}
 </style>
 </head>
 <body>
@@ -395,7 +423,7 @@ function onbHTML(){
   const bar=o.step=="welcome"||o.step=="done"?"":`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${dots.map((d,i)=>`<div class="bar" style="height:4px"><i style="width:${i<=at?100:0}%"></i></div>`).join('')}</div>`;
   const T=(t,b)=>`<h1 style="font-size:30px">${t}</h1><p class="muted" style="margin:0">${b}</p>`;
   let h="";
-  if(o.step=="welcome")h=`<h1 style="font-size:44px;color:var(--pri);margin-top:16px">TalkGlove</h1><p style="font-size:20px;margin:0">Sign with the glove, and the phone turns it into text and speech.</p>
+  if(o.step=="welcome")h=`<h1 style="font-size:48px;margin-top:16px;letter-spacing:-.03em">TalkGlove</h1><p style="font-size:20px;margin:0;color:var(--soft)">Sign with the glove, and the phone turns it into text and speech.</p>
    <canvas class="onbHand" data-pose="ILY" style="height:200px;color:var(--pri)"></canvas>
    <p style="margin:0">Setup takes about a minute: your name, the glove, a 10-second calibration so the app learns your hand, then three practice signs.</p>
    <button class="btn" data-o="name">Get started</button>`;
@@ -426,7 +454,7 @@ function drawOnbHands(){
   const st=getComputedStyle(document.documentElement);
   document.querySelectorAll('.onbHand').forEach(cv=>{
     const pz=cv.dataset.pose, b=cv.dataset.live?(S.r?S.r.bend:[0,0,0,0,0]):pz=="FIST"?[1,1,1,1,1]:pz=="ILY"?[0,0,1,1,0]:[0,0,0,0,0];
-    drawHand3D(cv,b,cv.dataset.live?S.lastFr:null,{palm:st.getPropertyValue('--pric').trim()||"#dbe9f8",edge:"rgba(0,0,0,.35)",skin:getComputedStyle(cv).color});
+    drawHand3D(cv,b,cv.dataset.live?S.lastFr:null,{palm:getComputedStyle(cv).getPropertyValue('--pric').trim()||"#dbe9f8",edge:"rgba(0,0,0,.35)",skin:getComputedStyle(cv).color});
   });
   const rd=document.getElementById('onbRead');if(rd)rd.textContent=S.r&&S.r.stable?"Reading "+lab(S.r.stable):"Make a sign";
 }
@@ -606,7 +634,7 @@ setInterval(()=>{
   if(sc){if(sc.typed&&S.transcript[S.transcript.length-1]=="A")S.transcript.pop();const t=S.transcript.slice();if(S.speak=="EACH")say(spoken(t));finish();S.scNote="A held: finish the sentence";setTimeout(()=>{S.scNote="";},2000);render()}
   else if(c.committed)onCommit(c.committed);
   else if(!c.raw&&r.committed)onCommit(r.committed);
-  const h3=document.getElementById('hand3d');if(h3){const st=getComputedStyle(document.documentElement);drawHand3D(h3,r.bend,fr,{palm:st.getPropertyValue('--pric').trim()||"#dbe9f8",edge:"rgba(0,0,0,.35)",skin:getComputedStyle(h3).color})}
+  const h3=document.getElementById('hand3d');if(h3){const st=getComputedStyle(h3);drawHand3D(h3,r.bend,fr,{palm:st.getPropertyValue('--pric').trim()||"#dbe9f8",edge:"rgba(0,0,0,.35)",skin:getComputedStyle(h3).color})}
   drawHand(); liveUpdate();
 },50);
 if(!store.get("onbDone",false))S.onb={step:"welcome",tried:[],fresh:true};

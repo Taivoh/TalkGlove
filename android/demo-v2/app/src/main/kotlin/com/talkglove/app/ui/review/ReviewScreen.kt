@@ -1,5 +1,6 @@
 package com.talkglove.app.ui.review
 
+import com.talkglove.app.ui.theme.Tg
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ import kotlin.math.abs
 /** Frames either side of the cursor drawn on the graphs: 5 s each way. */
 private const val HALF_WINDOW = 100
 
-private val FINGER_COLORS = listOf(Color(0xFFE53935), Color(0xFFFB8C00), Color(0xFF43A047), Color(0xFF1E88E5), Color(0xFF8E24AA))
+private val FINGER_COLORS = listOf(Tg.Coral, Tg.Lilac, Tg.Green, Tg.Blue, Tg.Purple)
 
 @Composable
 fun ReviewScreen(ui: ReviewUiState, actions: ReviewViewModel, onOpenCsv: () -> Unit) {
@@ -82,7 +83,7 @@ private fun TimelineView(ui: ReviewUiState, t: Timeline, actions: ReviewViewMode
             Text("Flex (bend, after calibration)", style = MaterialTheme.typography.labelMedium)
             Graph(t, i, height = 120) { idx -> t.recognitions[idx].bend.toList() }
             Text("Gyro x / y / z", style = MaterialTheme.typography.labelMedium)
-            Graph(t, i, height = 80, colors = listOf(Color(0xFFE53935), Color(0xFF43A047), Color(0xFF1E88E5))) { idx ->
+            Graph(t, i, height = 80, colors = listOf(Tg.Coral, Tg.Green, Tg.Purple)) { idx ->
                 val f = t.frames[idx]
                 listOf(f.gxMdps, f.gyMdps, f.gzMdps).map { 0.5 + it / 500_000.0 }
             }
@@ -146,7 +147,7 @@ private fun Graph(t: Timeline, cursor: Int, height: Int, colors: List<Color> = F
 @Composable
 private fun SignTrack(t: Timeline, cursor: Int) {
     val near = t.commits.filter { abs(it.first - cursor) <= HALF_WINDOW }
-    val ok = Color(0xFF43A047)
+    val ok = Tg.Green
     val bad = MaterialTheme.colorScheme.error
     Canvas(Modifier.fillMaxWidth().height(10.dp)) {
         val dx = size.width / (2 * HALF_WINDOW)

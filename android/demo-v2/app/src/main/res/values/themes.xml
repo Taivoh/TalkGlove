@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window theme only; everything on screen is styled by Compose Material 3. -->
-    <style name="Theme.TalkGlove" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Window theme only; everything on screen is styled by Compose. Dark, so launch never flashes white. -->
+    <style name="Theme.TalkGlove" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tg_background</item>
+    </style>
+    <color name="tg_background">#18181B</color>
 </resources>
