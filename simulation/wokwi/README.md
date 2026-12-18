@@ -16,3 +16,9 @@ Test TalkGlove Arduino firmware virtually before purchasing physical hardware.
 
 ## Limitations
 Potentiometers simulate flex sensor readings but do not reproduce actual flex sensor behavior. Physical hardware testing will still be required.
+
+## How to run
+1. Create a new Arduino Nano project at wokwi.com.
+2. Paste `firmware/talkglove_telemetry.ino` into `sketch.ino` and change `#define TG1_OUT_BT 1` to `0`, so TG1 lines go to the Serial Monitor instead of the HC-05 pins.
+3. Replace the project's `diagram.json` with the one in this folder: Nano, MPU6050 on A4/A5 (0x68), and five potentiometers on A0, A1, A2, A3 and A6 (thumb to little).
+4. Start the simulation. Turning a potentiometer changes that finger's ADC count. The real glove only spans about 72 to 384 counts (flat about 293, bending lowers it), so keep the knobs in that range to mimic it.
