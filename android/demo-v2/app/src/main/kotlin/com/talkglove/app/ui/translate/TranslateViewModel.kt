@@ -1,6 +1,8 @@
 package com.talkglove.app.ui.translate
 
 import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -12,19 +14,35 @@ import com.talkglove.app.data.GloveRepository
 import com.talkglove.app.tts.Speaker
 import com.talkglove.classifier.Recognition
 import com.talkglove.classifier.Recognizer
+import com.talkglove.classifier.SentenceHistory
 import com.talkglove.classifier.Sign
+import com.talkglove.classifier.Transcript
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** When the app speaks. */
+enum class SpeakMode(val label: String) {
+    EACH_SIGN("Each sign"),
+    SENTENCE("Whole sentence"),
+    OFF("Off"),
+}
+
 data class TranslateUiState(
     val recognition: Recognition? = null,
-    /** Committed signs since the last CLEAR. */
+    /** Signs in the sentence being built. */
     val transcript: List<Sign> = emptyList(),
-    val autoSpeak: Boolean = true,
+    /** Finished sentences, newest first. */
+    val history: List<List<Sign>> = emptyList(),
+    val speakMode: SpeakMode = SpeakMode.EACH_SIGN,
+    /** A pause this long after the last sign finishes the sentence; 0 = only by hand. */
+    val autoFinishSeconds: Int = 3,
+    val showWhy: Boolean = false,
     val ttsReady: Boolean = false,
     val calibrated: Boolean = false,
 )
@@ -33,10 +51,20 @@ class TranslateViewModel(
     private val repository: GloveRepository,
     private val calibrationStore: CalibrationStore,
     private val speaker: Speaker,
+    private val prefs: SharedPreferences,
 ) : ViewModel() {
 
     private val recognizer = Recognizer(calibrationStore.effective)
-    private val _state = MutableStateFlow(TranslateUiState(calibrated = calibrationStore.calibration.value != null))
+    private val history = SentenceHistory()
+    private var autoFinishJob: Job? = null
+    private val _state = MutableStateFlow(
+        TranslateUiState(
+            calibrated = calibrationStore.calibration.value != null,
+            speakMode = runCatching { SpeakMode.valueOf(prefs.getString(KEY_SPEAK, null)!!) }.getOrDefault(SpeakMode.EACH_SIGN),
+            autoFinishSeconds = prefs.getInt(KEY_AUTO_FINISH, 3),
+            showWhy = prefs.getBoolean(KEY_WHY, false),
+        ),
+    )
     val state: StateFlow<TranslateUiState> = _state.asStateFlow()
 
     init {
@@ -55,27 +83,71 @@ class TranslateViewModel(
 
     private fun onRecognition(r: Recognition) {
         val sign = r.committed
-        _state.update { s ->
-            when {
-                sign == null -> s.copy(recognition = r)
-                sign == Sign.CLEAR -> s.copy(recognition = r, transcript = emptyList())
-                else -> s.copy(recognition = r, transcript = s.transcript + sign)
+        _state.update { it.copy(recognition = r) }
+        when (sign) {
+            null -> return
+            // The CLEAR gesture throws the sentence away; it is not kept in the history.
+            Sign.CLEAR -> clearTranscript()
+            else -> {
+                _state.update { it.copy(transcript = it.transcript + sign) }
+                if (_state.value.speakMode == SpeakMode.EACH_SIGN) sign.spoken?.let(speaker::speak)
+                scheduleAutoFinish()
             }
         }
-        if (sign == Sign.CLEAR) speaker.stop()
-        if (sign != null && _state.value.autoSpeak) sign.spoken?.let(speaker::speak)
     }
 
-    fun setAutoSpeak(on: Boolean) = _state.update { it.copy(autoSpeak = on) }
+    private fun scheduleAutoFinish() {
+        autoFinishJob?.cancel()
+        val seconds = _state.value.autoFinishSeconds
+        if (seconds <= 0) return
+        autoFinishJob = viewModelScope.launch {
+            delay(seconds * 1000L)
+            finishSentence()
+        }
+    }
 
-    fun speakTranscript() = speaker.speak(transcriptText(_state.value.transcript, spoken = true))
+    /** Ends the sentence: speaks it in [SpeakMode.SENTENCE] and moves it to the history. */
+    fun finishSentence() {
+        autoFinishJob?.cancel()
+        val signs = _state.value.transcript
+        if (signs.isEmpty()) return
+        if (_state.value.speakMode == SpeakMode.SENTENCE) speaker.speak(Transcript.spoken(signs))
+        history.add(signs)
+        _state.update { it.copy(transcript = emptyList(), history = history.sentences) }
+    }
+
+    fun setSpeakMode(mode: SpeakMode) {
+        prefs.edit().putString(KEY_SPEAK, mode.name).apply()
+        _state.update { it.copy(speakMode = mode) }
+    }
+
+    fun setAutoFinishSeconds(seconds: Int) {
+        prefs.edit().putInt(KEY_AUTO_FINISH, seconds).apply()
+        _state.update { it.copy(autoFinishSeconds = seconds) }
+        if (seconds <= 0) autoFinishJob?.cancel()
+    }
+
+    fun setShowWhy(on: Boolean) {
+        prefs.edit().putBoolean(KEY_WHY, on).apply()
+        _state.update { it.copy(showWhy = on) }
+    }
+
+    fun speakTranscript() = speaker.speak(Transcript.spoken(_state.value.transcript))
+
+    fun speak(signs: List<Sign>) = speaker.speak(Transcript.spoken(signs))
 
     fun clearTranscript() {
+        autoFinishJob?.cancel()
         speaker.stop()
         _state.update { it.copy(transcript = emptyList()) }
     }
 
     fun backspace() = _state.update { it.copy(transcript = it.transcript.dropLast(1)) }
+
+    fun clearHistory() {
+        history.clear()
+        _state.update { it.copy(history = emptyList()) }
+    }
 
     override fun onCleared() {
         speaker.shutdown()
@@ -85,20 +157,15 @@ class TranslateViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as TalkGloveApplication
-                TranslateViewModel(app.repository, app.calibrationStore, Speaker(app as Application))
+                TranslateViewModel(
+                    app.repository, app.calibrationStore, Speaker(app as Application),
+                    app.getSharedPreferences("translate", Context.MODE_PRIVATE),
+                )
             }
         }
 
-        /** Letters run together into a word; whole-word signs stand on their own. */
-        fun transcriptText(signs: List<Sign>, spoken: Boolean = false): String = buildString {
-            var prevLetter = false
-            for (s in signs) {
-                val word = if (spoken) s.spoken ?: continue else s.label
-                val letter = s.label.length == 1
-                if (isNotEmpty() && (spoken || !(letter && prevLetter))) append(' ')
-                append(word)
-                prevLetter = letter
-            }
-        }
+        private const val KEY_SPEAK = "speak_mode"
+        private const val KEY_AUTO_FINISH = "auto_finish_s"
+        private const val KEY_WHY = "show_why"
     }
 }
