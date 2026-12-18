@@ -29,8 +29,10 @@ data class MotionConfig(
     /** Any gyro axis with more spread than this (mdps) means the hand is moving. */
     val movingGyroRmsMdps: Double = 30_000.0,
     /**
-     * Spread of the acceleration MAGNITUDE |a| (mg) that means the hand is moving, e.g. HELLO's outward
-     * push. Using |a| makes it independent of how the hand is oriented relative to gravity.
+     * Spread of acceleration on any axis (mg) over the window that means the hand is moving, e.g.
+     * HELLO's outward push. Each axis is taken relative to its own 1 s mean (a high-pass), so a still
+     * hand reads 0 at any tilt. Not |a|: a push at right angles to gravity barely changes |a|
+     * (0.3 g sideways moves |a| by only 0.045 g), which the virtual glove showed.
      */
     val movingAccelStdMg: Double = 80.0,
     /** Frames of history used for motion (20 = 1 s at 20 Hz). */
@@ -42,8 +44,8 @@ data class MotionConfig(
 data class MotionFeatures(
     /** Per-axis gyro standard deviation over the window (mdps), so offsets cancel out. */
     val gyroRms: DoubleArray,
-    /** Standard deviation of |a| over the window (mg). */
-    val accelMagnitudeStd: Double,
+    /** Per-axis accel standard deviation over the window (mg): gravity cancels, movement stays. */
+    val accelStd: DoubleArray,
 ) {
     fun gyro(axis: Axis) = gyroRms[axis.ordinal]
 
@@ -55,7 +57,7 @@ data class MotionFeatures(
         return when {
             dominant(cfg.nodAxis, cfg.nodGyroRmsMdps) -> Motion.NOD
             dominant(cfg.waveAxis, cfg.waveGyroRmsMdps) -> Motion.WAVE
-            gyroRms.any { it >= cfg.movingGyroRmsMdps } || accelMagnitudeStd >= cfg.movingAccelStdMg -> Motion.MOVING
+            gyroRms.any { it >= cfg.movingGyroRmsMdps } || accelStd.any { it >= cfg.movingAccelStdMg } -> Motion.MOVING
             else -> Motion.STILL
         }
     }
@@ -70,9 +72,7 @@ data class MotionFeatures(
                 gyroRms = doubleArrayOf(
                     std { it.gxMdps.toDouble() }, std { it.gyMdps.toDouble() }, std { it.gzMdps.toDouble() },
                 ),
-                accelMagnitudeStd = std { f ->
-                    sqrt(f.axMg.toDouble() * f.axMg + f.ayMg.toDouble() * f.ayMg + f.azMg.toDouble() * f.azMg)
-                },
+                accelStd = doubleArrayOf(std { it.axMg.toDouble() }, std { it.ayMg.toDouble() }, std { it.azMg.toDouble() }),
             )
         }
     }

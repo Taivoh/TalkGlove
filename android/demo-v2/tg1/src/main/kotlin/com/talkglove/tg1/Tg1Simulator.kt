@@ -137,7 +137,10 @@ class Tg1Simulator(
 
         val flex = IntArray(5) { f ->
             val bend = from.bend[f] + (to.bend[f] - from.bend[f]) * blend
-            val counts = hand.flat[f] - bend * (hand.flat[f] - hand.fist[f]) + noise(hand.noiseCounts)
+            // Bend changes the sensor's RESISTANCE linearly; the divider turns that into counts.
+            val rFlat = sensorOhms(hand.flat[f])
+            val rFist = sensorOhms(hand.fist[f])
+            val counts = countsFor(rFlat + bend * (rFist - rFlat)) + noise(hand.noiseCounts)
             counts.roundToInt().coerceIn(FlexEnvelope.MIN_COUNTS, FlexEnvelope.MAX_COUNTS)
         }
 
@@ -164,6 +167,9 @@ class Tg1Simulator(
         )
     }
 
+    private fun sensorOhms(counts: Int) = R_FIXED * (Tg1Protocol.ADC_MAX / counts.toDouble() - 1.0)
+    private fun countsFor(ohms: Double) = Tg1Protocol.ADC_MAX * R_FIXED / (ohms + R_FIXED)
+
     /** Roughly Gaussian noise (Irwin-Hall, n = 4), standard deviation [sd]. */
     private fun noise(sd: Double): Double {
         var s = 0.0
@@ -172,6 +178,8 @@ class Tg1Simulator(
     }
 
     companion object {
+        private const val R_FIXED = 10_000.0
+
         /** Open hand first and fist second (tests rely on that), then every sign in the vocabulary. */
         val DEFAULT_POSES = listOf(
             SimPose.fromCode("FIVE", "5 (open hand)", "SSSSS"),

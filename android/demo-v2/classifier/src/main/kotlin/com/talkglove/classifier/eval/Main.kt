@@ -10,9 +10,17 @@ import java.io.File
  *
  *   ./gradlew :classifier:evaluate                                  simulated wearers
  *   ./gradlew :classifier:evaluate --args="../../data/session1.csv"  real recordings
+ *   ./gradlew :classifier:evaluate --args="--tg1 glove.tg1 labels.csv" virtual_nano output (firmware in the loop)
  */
 fun main(args: Array<String>) {
-    val trials = if (args.isEmpty()) {
+    val trials = if (args.firstOrNull() == "--tg1") {
+        require(args.size == 3) { "usage: --tg1 <glove.tg1> <labels.csv>" }
+        val log = FirmwareLog.parse(File(args[1]).readText(Charsets.ISO_8859_1), File(args[2]).readText())
+        val c = log.diagnostics.session
+        println("Firmware stream: ${log.lines} lines, ${c.good} parsed, ${c.bad} rejected ${c.badByReason}, ${c.lost} lost, " +
+            "${c.outOfEnvelope} outside 72-384.\n")
+        log.trials()
+    } else if (args.isEmpty()) {
         println("No CSV given: simulating 30 wearers x 5 reps of every sign.\n")
         SimulatedTrials.generate(users = 30, repsPerSign = 5)
     } else {

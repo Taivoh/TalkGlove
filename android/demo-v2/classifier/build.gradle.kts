@@ -28,3 +28,11 @@ tasks.register<JavaExec>("evaluate") {
     mainClass.set("com.talkglove.classifier.eval.EvaluateMain")
     workingDir = rootDir
 }
+
+// Streams recorded from the real firmware running on the virtual Nano (simulation/host).
+tasks.test {
+    systemProperty(
+        "talkglove.firmwareSamples",
+        projectDir.canonicalFile.resolve("../../../simulation/host/samples").canonicalPath,
+    )
+}

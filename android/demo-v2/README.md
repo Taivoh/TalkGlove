@@ -44,9 +44,9 @@ The app never scans, so it asks for neither `BLUETOOTH_SCAN` nor location. Bluet
 
 ## Recognition
 
-1. Bend per finger = (flat - counts) / (flat - fist), clamped to 0..1, averaged over 5 frames.
+1. Bend per finger is measured in sensor resistance, not raw counts: each count is turned back into the flex sensor's ohms through the 10 k divider, then scaled so flat is 0 and fist is 1, clamped, averaged over 5 frames. The divider is not linear (a half-bent finger reads about three quarters of the way down in counts), and on firmware streams from the virtual glove this lifts accuracy from about 82 % to 97 %.
 2. Nearest S/H/B shape by L1 distance, as in `tools/recognize.py`: reject above 1.0 or with a margin under 0.3. A plain fist (BBBBB) is added as a shape.
-3. Motion over the last 1 s of IMU data. Gyro values are measured as spread around their mean, so an un-zeroed gyro offset is ignored. A dominant gyro axis means NOD (x) or WAVE (z). Other gyro activity, or a change in the acceleration magnitude |a| (which doesn't depend on hand orientation), means MOVING. The axes are settings in `MotionConfig`, because the IMU mounting is not fixed yet.
+3. Motion over the last 1 s of IMU data. Gyro values are measured as spread around their mean, so an un-zeroed gyro offset is ignored. A dominant gyro axis means NOD (x) or WAVE (z). Other gyro activity, or accelerometer movement on any axis with the steady part (gravity) taken out, means MOVING. A trigger on the magnitude |a| was tried and dropped: a push at right angles to gravity hardly changes |a|, and the virtual glove missed every HELLO with it. The axes are settings in `MotionConfig`, because the IMU mounting is not fixed yet.
 4. Open hand (index to little straight, whatever the thumb): WAVE gives CLEAR, other motion gives HELLO, and still gives B or 5 by thumb. Fist: NOD gives YES, still gives A.
 5. A sign must hold 300 ms to count, or 700 ms for still B, 5, A and for HELLO, so that motion signs and the slower CLEAR wave have time to show. Motion signs commit in a median of 0.6 to 1.0 s, inside the 1.4 s budget. Each sign is committed once, and repeating it needs a break in between.
 
@@ -55,7 +55,7 @@ The app never scans, so it asks for neither `BLUETOOTH_SCAN` nor location. Bluet
 1. **Skeleton, simulator, Raw Sensor Monitor.** Done.
 2. **Calibration with CSV export, `:classifier`, Live Translate with TTS.** Done, on the simulator.
 3. **HC-05 over Bluetooth Classic RFCOMM.** Done in the app: `BLUETOOTH_CONNECT`, a picker for paired devices, and automatic reconnect. Still to verify on real hardware.
-4. **Tuning.** Hardware-free part done: a simulated-wearer accuracy report, a CSV evaluator for real recordings, CSV replay in the app, and review fixes (gyro offset, |a| trigger, glitch-proof drop counter). Tuning on the real glove waits for hardware.
+4. **Tuning.** Hardware-free part done: a simulated-wearer accuracy report, a CSV evaluator for real recordings, CSV replay in the app, and review fixes (gyro offset, orientation-proof movement trigger, glitch-proof drop counter), and a virtual glove that runs the real firmware. Tuning on the real glove waits for hardware.
 
 ## Accuracy report
 
@@ -67,6 +67,10 @@ The app never scans, so it asks for neither `BLUETOOTH_SCAN` nor location. Bluet
 It prints a confusion matrix, per-sign accuracy, median time to commit, and the at-risk pairs (B / 5 / HELLO / CLEAR, A / YES, L / D). Simulated wearers vary in sensor flat/fist counts across the whole envelope, finger sloppiness, gyro offset, motion strength, axis crosstalk, and how quickly they start a motion. Current result: **94.8 %** overall. The weak spot is L vs D (they differ only by a half-bent thumb), which the reject path turns into UNKNOWN instead of a wrong word. `EvaluationTest` keeps this from regressing.
 
 For real recordings, each user needs `CAL_FLAT` and `CAL_FIST` rows. The Calibrate screen adds them automatically.
+
+## Virtual glove
+
+`simulation/host` runs the real firmware on a simulated Nano, flex dividers and MPU6050 (see its README). `FirmwareSamplesTest` checks its recorded streams through this app's parser and recognizer, so firmware and app can't drift apart. `tools/virtual_glove.py` plays a stream into a Windows incoming Bluetooth COM port, so the phone connects to the PC as if it were the HC-05.
 
 ## Replay
 
