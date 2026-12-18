@@ -18,7 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.talkglove.classifier.Command
 import com.talkglove.classifier.Explanation
+import com.talkglove.classifier.Sign
 import com.talkglove.classifier.FingerCheck
 import com.talkglove.classifier.Recognition
 import com.talkglove.classifier.Transcript
@@ -101,6 +103,7 @@ fun TranslateScreen(
         }
 
         SentenceCard(ui, actions)
+        ShortcutsCard(ui, actions)
         if (ui.showWhy) ui.recognition?.let { WhyCard(it) }
         if (ui.history.isNotEmpty()) HistoryCard(ui, actions)
 
@@ -143,6 +146,12 @@ private fun CurrentSign(ui: TranslateUiState) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            ui.shortcutProgress?.let { (command, p) ->
+                Spacer(Modifier.height(8.dp))
+                Text("Keep holding: ${command.label.lowercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+                LinearProgressIndicator(progress = { p.toFloat() }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiary)
+            }
+            ui.shortcutNote?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary) }
             Spacer(Modifier.height(8.dp))
             Hand3D(r?.bend, ui.frame)
         }
@@ -286,3 +295,44 @@ private fun WhyCard(r: Recognition) {
 }
 
 private val FINGER_NAMES = listOf("Thumb", "Index", "Middle", "Ring", "Little")
+
+/** Gesture shortcuts: which sign, held for 2 s, runs which command. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShortcutsCard(ui: TranslateUiState, actions: TranslateViewModel) {
+    var open by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Gesture shortcuts", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        if (!ui.shortcutsOn) "Off" else ui.shortcuts.entries.joinToString(" · ") { "hold ${it.value.label}: ${it.key.label.lowercase()}" }.ifEmpty { "None set" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = ui.shortcutsOn, onCheckedChange = actions::setShortcutsOn)
+            }
+            TextButton(onClick = { open = !open }) { Text(if (open) "Done editing" else "Edit shortcuts") }
+            if (open) {
+                Text(
+                    "Hold the sign steady for 2 s. It types itself first, then the shortcut takes it back and runs. The CLEAR wave always clears.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Command.entries.forEach { c ->
+                    Text(c.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = ui.shortcuts[c] == null, onClick = { actions.bindShortcut(c, null) }, label = { Text("Off") })
+                        SHORTCUT_SIGNS.forEach { sign ->
+                            FilterChip(selected = ui.shortcuts[c] == sign, onClick = { actions.bindShortcut(c, sign) }, label = { Text(sign.label) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Still signs that make good shortcuts. Motion signs are left out: they are words people sign often. */
+private val SHORTCUT_SIGNS = listOf(Sign.A, Sign.B, Sign.FIVE, Sign.C, Sign.I, Sign.Y, Sign.W, Sign.V)

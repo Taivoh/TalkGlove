@@ -18,7 +18,10 @@ import com.talkglove.app.tts.Speaker
 import com.talkglove.classifier.Recognition
 import com.talkglove.classifier.Recognizer
 import com.talkglove.classifier.SentenceHistory
+import com.talkglove.classifier.Command
 import com.talkglove.classifier.CustomReading
+import com.talkglove.classifier.ShortcutDetector
+import com.talkglove.classifier.ShortcutFired
 import com.talkglove.classifier.CustomSignLayer
 import com.talkglove.classifier.Sign
 import com.talkglove.classifier.Token
@@ -55,6 +58,13 @@ data class TranslateUiState(
     /** A pause this long after the last sign finishes the sentence; 0 = only by hand. */
     val autoFinishSeconds: Int = 3,
     val showWhy: Boolean = false,
+    /** Gesture shortcuts: hold a sign 2 s to run a command. */
+    val shortcutsOn: Boolean = true,
+    val shortcuts: Map<Command, Sign> = ShortcutDetector.DEFAULTS,
+    /** The shortcut being held toward, and how far, for the on-screen hint. */
+    val shortcutProgress: Pair<Command, Double>? = null,
+    /** Shown briefly after a shortcut fires. */
+    val shortcutNote: String? = null,
     val ttsReady: Boolean = false,
     val calibrated: Boolean = false,
 )
@@ -71,6 +81,8 @@ class TranslateViewModel(
     private val recognizer = Recognizer(calibrationStore.effective)
     private val history = SentenceHistory<Token>()
     private val customLayer = CustomSignLayer()
+    private val shortcutDetector = ShortcutDetector(loadShortcuts())
+    private var noteJob: Job? = null
     private var autoFinishJob: Job? = null
     private val _state = MutableStateFlow(
         TranslateUiState(
@@ -78,6 +90,8 @@ class TranslateViewModel(
             speakMode = runCatching { SpeakMode.valueOf(prefs.getString(KEY_SPEAK, null)!!) }.getOrDefault(SpeakMode.EACH_SIGN),
             autoFinishSeconds = prefs.getInt(KEY_AUTO_FINISH, 3),
             showWhy = prefs.getBoolean(KEY_WHY, false),
+            shortcutsOn = prefs.getBoolean(KEY_SHORTCUTS_ON, true),
+            shortcuts = loadShortcuts(),
         ),
     )
     val state: StateFlow<TranslateUiState> = _state.asStateFlow()
@@ -99,7 +113,9 @@ class TranslateViewModel(
 
     private fun onRecognition(r: Recognition, frame: Tg1Frame) {
         val custom = customLayer.onRecognition(r)
-        _state.update { it.copy(recognition = r, frame = frame, custom = custom) }
+        val fired = if (_state.value.shortcutsOn) shortcutDetector.onRecognition(r) else null
+        _state.update { it.copy(recognition = r, frame = frame, custom = custom, shortcutProgress = shortcutDetector.progress.takeIf { _ -> it.shortcutsOn }) }
+        if (fired != null) { runShortcut(fired); return }
         custom.committed?.let { addToken(it.token); return }
         // While a custom sign is being read, built-in commits of the same hand are ignored.
         if (custom.raw != null) return
@@ -109,6 +125,48 @@ class TranslateViewModel(
             Sign.CLEAR -> clearTranscript()
             else -> addToken(sign.token)
         }
+    }
+
+    private fun runShortcut(f: ShortcutFired) {
+        if (f.undoTrigger && _state.value.transcript.lastOrNull() == f.trigger.token) backspace()
+        when (f.command) {
+            Command.FINISH -> {
+                // Finishing is the end of the sentence: speak it, whatever the speak setting, unless speech is off.
+                val signs = _state.value.transcript
+                if (_state.value.speakMode == SpeakMode.EACH_SIGN) speaker.speak(Transcript.spoken(signs))
+                finishSentence()
+            }
+            Command.SPEAK -> speakTranscript()
+            Command.UNDO -> backspace()
+            Command.CLEAR -> clearTranscript()
+        }
+        noteJob?.cancel()
+        _state.update { it.copy(shortcutNote = "${f.trigger.label} held: ${f.command.label.lowercase()}") }
+        noteJob = viewModelScope.launch { delay(2_000); _state.update { it.copy(shortcutNote = null) } }
+    }
+
+    fun setShortcutsOn(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SHORTCUTS_ON, on).apply()
+        shortcutDetector.reset()
+        _state.update { it.copy(shortcutsOn = on, shortcutProgress = null) }
+    }
+
+    /** Binds [command] to holding [sign], or unbinds it with null. A sign runs one command at most. */
+    fun bindShortcut(command: Command, sign: Sign?) {
+        val map = _state.value.shortcuts.filter { (c, s) -> c != command && s != sign }.toMutableMap()
+        if (sign != null) map[command] = sign
+        prefs.edit().putString(KEY_SHORTCUTS, map.entries.joinToString(",") { "${it.key.name}=${it.value.name}" }).apply()
+        shortcutDetector.bindings = map
+        shortcutDetector.reset()
+        _state.update { it.copy(shortcuts = map) }
+    }
+
+    private fun loadShortcuts(): Map<Command, Sign> {
+        val raw = prefs.getString(KEY_SHORTCUTS, null) ?: return ShortcutDetector.DEFAULTS
+        return raw.split(',').mapNotNull { e ->
+            val (c, s) = e.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+            runCatching { Command.valueOf(c) to Sign.valueOf(s) }.getOrNull()
+        }.toMap()
     }
 
     private fun addToken(t: Token) {
@@ -189,5 +247,7 @@ class TranslateViewModel(
         private const val KEY_SPEAK = "speak_mode"
         private const val KEY_AUTO_FINISH = "auto_finish_s"
         private const val KEY_WHY = "show_why"
+        private const val KEY_SHORTCUTS_ON = "shortcuts_on"
+        private const val KEY_SHORTCUTS = "shortcuts"
     }
 }
