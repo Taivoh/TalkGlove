@@ -447,7 +447,7 @@ Sources are numbered by first technical topic and identify which specific claims
 
 TalkGlove will be a one-hand glove that recognizes about 15 selected American Sign Language (ASL) signs and gestures and shows each one as a word on an Android phone, with optional spoken output. It is meant for short, simple exchanges between a signer and a hearing person who does not sign. It is not a full ASL translator: it reads one hand only, will not read facial expressions, two-handed signs, full fingerspelled words or sentence grammar, and understands only the signs in the list (Figure U4).
 
-**What the user will need:** the glove, with five bend sensors and an electronics box on the back of the hand or wrist (final mounting to be fixed during assembly); a USB power bank, giving about 21 hours calculated at a 150 mA design allowance (not measured; power-bank auto-shutoff at low load still to be verified); and an Android phone with Bluetooth and the TalkGlove app.
+**What the user will need:** the glove, with five bend sensors and a small motion-sensor pod on the back of the hand and an electronics box on the forearm just behind the wrist (see hardware/3d-model/; final mounting to be confirmed during assembly); a USB power bank, giving about 21 hours calculated at a 150 mA design allowance (not measured; power-bank auto-shutoff at low load still to be verified); and an Android phone with Bluetooth and the TalkGlove app.
 
 ![Figure U1. What the user will wear and hold](./design-figures/figU1-what-user-wears.jpg)
 

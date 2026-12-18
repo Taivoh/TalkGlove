@@ -6,7 +6,8 @@ This model is for **looking at and presenting**. It is not a wearable or fitted 
 | :--- | :--- |
 | `TalkGlove_Prototype.stl` | Whole scene as one mesh. GitHub shows it in an interactive 3D viewer. |
 | `TalkGlove_Prototype.scad` | OpenSCAD source (colours, three views). |
-| `TalkGlove_Print_60pct.stl` | Printable desk model: one solid at 60 % scale. |
+| `TalkGlove_Print_55pct.stl` | Printable desk model: one solid at 55 % scale. |
+| `wrist-box/` | **Real printable wrist box** (base + lid STLs) for the electronics. See [wrist-box/README.md](wrist-box/README.md). |
 | `renders/*.png` | Coloured still renders. |
 
 ![Assembled](renders/assembled.png)
@@ -16,7 +17,7 @@ This model is for **looking at and presenting**. It is not a wearable or fitted 
 ![Lids lifted](renders/exploded_box.png)
 
 - **Only the MPU6050 goes on the back of the hand**, in a small pod (about 23 × 31 × 9 mm) glued or sewn flat on the hand's centreline. The IMU has to move with the hand: YES is a fist nodding at the wrist and HELLO is a wave, so an IMU on a wrist strap would barely see the motion that separates A from YES and B/5 from HELLO.
-- **Everything else goes in a wrist box on top of the forearm**, just behind the wrist crease. A full box on the back of the hand would press on the knuckles, pull on the sensor leads (shifting the flex readings), wobble (adding false IMU motion) and tire the hand.
+- **Everything else goes in a wrist box on top of the forearm**, just behind the wrist crease. The box in the model is the real printable one from [wrist-box/](wrist-box/), about 88 × 60 × 27 mm with its long side along the forearm. A full box on the back of the hand would press on the knuckles, pull on the sensor leads (shifting the flex readings), wobble (adding false IMU motion) and tire the hand.
 - **The pod's axis mark** points to the fingertips (X). Z points out of the back of the hand. Record the real orientation once it is mounted.
 - **Five flex sensors on the back of the fingers** (thumb, index, middle, ring, little), each in a stitched fabric sleeve that lets it slide as the finger bends. The sensor sits over the knuckle and middle joint; the crimped tab end stays on the back of the hand, where it does not bend.
 - **Wiring:** five flex leads run around the pod and over the cuff into one grommet on the wrist box. A 4-wire cable (VIN, GND, SDA, SCL) runs from the pod to the same grommet.
@@ -30,12 +31,12 @@ This model is for **looking at and presenting**. It is not a wearable or fitted 
 
 ![Printable desk model](renders/print_model.png)
 
-`TalkGlove_Print_60pct.stl` is one closed solid, about 203 × 83 × 28 mm, with a flat base, so it fits a 220 mm bed. The flex sensors, sleeves, leads and lid lettering are thickened to print with a 0.4 mm nozzle, and the pod and wrist box are solid (no electronics inside).
+`TalkGlove_Print_55pct.stl` is one closed solid, about 210 × 76 × 27 mm, with a flat base, so it fits a 220 mm bed. The flex sensors, sleeves, leads and lid lettering are thickened to print with a 0.4 mm nozzle, and the pod and wrist box are solid (no electronics inside).
 
 - Print it flat as exported, base down. Check the slicer preview for overhangs; most of the model sits on the base or on the hand.
-- 0.2 mm layers, 3 walls, 15 % infill: about 116 cm³ of solid volume, roughly 50 g of PLA.
+- 0.2 mm layers, 3 walls, 15 % infill: about 115 cm³ of solid volume, roughly 50 g of PLA.
 - For a multi-colour look, pause at the height of the sensor strips and change filament, or paint the strips, pod, box and power bank after printing.
-- Another size: change `print_scale` and run `openscad -D 'show="print"' -D print_scale=0.75 -o print.stl TalkGlove_Prototype.scad`. At 1.0 the model is about 338 mm long.
+- Another size: change `print_scale` and run `openscad -D 'show="print"' -D print_scale=0.5 -o print.stl TalkGlove_Prototype.scad`. At 1.0 the model is about 382 mm long.
 
 ## Regenerating
 
@@ -44,7 +45,7 @@ OpenSCAD 2021.01 or later:
 ```sh
 openscad -o TalkGlove_Prototype.stl TalkGlove_Prototype.scad
 openscad -D 'show="exploded"' --imgsize=1600,1200 --colorscheme=Tomorrow --projection=p \
-  --camera=-120,-160,210,0,45,20 -o renders/exploded_box.png TalkGlove_Prototype.scad
+  --camera=-200,-200,250,0,-10,20 -o renders/exploded_box.png TalkGlove_Prototype.scad
 ```
 
 `show` can be `assembled`, `exploded`, `electronics` or `print`.
