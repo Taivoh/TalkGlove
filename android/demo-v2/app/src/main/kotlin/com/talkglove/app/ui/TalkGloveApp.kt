@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.talkglove.app.data.ConnectionState
-import com.talkglove.app.data.SourceKind
+import com.talkglove.app.ui.connect.ConnectGloveDialog
 import com.talkglove.app.ui.calibrate.CalibrateScreen
 import com.talkglove.app.ui.calibrate.CalibrateViewModel
 import com.talkglove.app.ui.monitor.MonitorScreen
@@ -54,6 +54,8 @@ fun TalkGloveApp() {
     val state by monitor.state.collectAsStateWithLifecycle()
     val translateState by translate.state.collectAsStateWithLifecycle()
     val calibrateState by calibrate.state.collectAsStateWithLifecycle()
+    var showConnect by rememberSaveable { mutableStateOf(false) }
+    val connectGlove = { showConnect = true }
 
     Scaffold(
         topBar = {
@@ -62,7 +64,8 @@ fun TalkGloveApp() {
                 actions = {
                     SourceChip(
                         connection = state.connection,
-                        onConnect = monitor::connect,
+                        onSimulator = monitor::connectSimulator,
+                        onGlove = connectGlove,
                         onDisconnect = monitor::disconnect,
                     )
                 },
@@ -83,43 +86,38 @@ fun TalkGloveApp() {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                Tab.TRANSLATE -> TranslateScreen(state, translateState, translate, monitor, monitor.simulatorPoses)
-                Tab.MONITOR -> MonitorScreen(state, monitor)
+                Tab.TRANSLATE -> TranslateScreen(state, translateState, translate, monitor, monitor.simulatorPoses, connectGlove)
+                Tab.MONITOR -> MonitorScreen(state, monitor, connectGlove)
                 Tab.CALIBRATE -> CalibrateScreen(state, calibrateState, calibrate, monitor, monitor.simulatorPoses)
             }
         }
     }
+
+    if (showConnect) ConnectGloveDialog(monitor, onDismiss = { showConnect = false })
 }
 
 /** Shows the active source and switches between Simulator and HC-05. Always visible during the demo. */
 @Composable
 private fun SourceChip(
     connection: ConnectionState,
-    onConnect: (SourceKind) -> Unit,
+    onSimulator: () -> Unit,
+    onGlove: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val label = when (connection) {
         ConnectionState.Disconnected -> "○ Not connected"
-        is ConnectionState.Streaming -> "● ${connection.source.label}"
+        is ConnectionState.Connecting -> "◌ Connecting to ${connection.name}"
+        is ConnectionState.Streaming -> "● ${connection.name}"
+        is ConnectionState.Reconnecting -> "↻ Reconnecting (${connection.attempt})"
     }
     Box(Modifier.padding(end = 8.dp)) {
         AssistChip(onClick = { open = true }, label = { Text(label) })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Simulator") },
-                onClick = { open = false; onConnect(SourceKind.SIMULATOR) },
-            )
-            DropdownMenuItem(
-                text = { Text("HC-05 glove (Milestone 3)") },
-                enabled = false,
-                onClick = {},
-            )
-            if (connection is ConnectionState.Streaming) {
-                DropdownMenuItem(
-                    text = { Text("Disconnect") },
-                    onClick = { open = false; onDisconnect() },
-                )
+            DropdownMenuItem(text = { Text("Simulator") }, onClick = { open = false; onSimulator() })
+            DropdownMenuItem(text = { Text("HC-05 glove…") }, onClick = { open = false; onGlove() })
+            if (connection != ConnectionState.Disconnected) {
+                DropdownMenuItem(text = { Text("Disconnect") }, onClick = { open = false; onDisconnect() })
             }
         }
     }

@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Simulator-only so far: BLUETOOTH_CONNECT arrives in Milestone 3. -->
+    <!-- HC-05 over Bluetooth Classic SPP. The module is paired in Android Settings, so the app never scans:
+         no BLUETOOTH_SCAN and no location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Not required, so the app still installs on emulators and runs the simulator. -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <!-- Android 11+ package visibility: lets the app find the text-to-speech engine. -->
     <queries>

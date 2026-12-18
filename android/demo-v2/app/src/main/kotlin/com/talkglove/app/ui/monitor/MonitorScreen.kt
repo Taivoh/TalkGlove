@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.talkglove.app.data.ConnectionState
 import com.talkglove.app.data.GloveState
-import com.talkglove.app.data.SourceKind
 import com.talkglove.tg1.DropTest
 import com.talkglove.tg1.Finger
 import com.talkglove.tg1.FlexEnvelope
@@ -39,7 +38,7 @@ import java.util.Locale
 
 /** Raw Sensor Monitor: live counts, IMU, link quality and the 10-minute drop test. */
 @Composable
-fun MonitorScreen(state: GloveState, actions: MonitorViewModel) {
+fun MonitorScreen(state: GloveState, actions: MonitorViewModel, onConnectGlove: () -> Unit) {
     LazyColumn(
         modifier = Modifier.padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -48,9 +47,13 @@ fun MonitorScreen(state: GloveState, actions: MonitorViewModel) {
         if (state.connection == ConnectionState.Disconnected) {
             item {
                 Section("Not connected") {
-                    Text("Start the built-in simulator to see live TG1 frames. The HC-05 glove arrives in Milestone 3.")
+                    Text("Connect the glove over HC-05, or start the built-in simulator to see live TG1 frames.")
+                    state.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { actions.connect(SourceKind.SIMULATOR) }) { Text("Start simulator") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onConnectGlove) { Text("Connect glove") }
+                        OutlinedButton(onClick = actions::connectSimulator) { Text("Start simulator") }
+                    }
                 }
             }
         }
@@ -181,6 +184,17 @@ private fun LinkSection(state: GloveState) {
     val d = state.diagnostics
     val c = d.session
     Section("Link") {
+        StatRow(
+            "Status",
+            when (val c = state.connection) {
+                ConnectionState.Disconnected -> "Not connected"
+                is ConnectionState.Connecting -> "Connecting to ${c.name}"
+                is ConnectionState.Streaming -> "Streaming from ${c.name}"
+                is ConnectionState.Reconnecting -> "Reconnecting, attempt ${c.attempt}"
+            },
+            warn = state.connection is ConnectionState.Reconnecting,
+        )
+        if (state.connection is ConnectionState.Reconnecting) state.lastError?.let { StatRow("Last error", it, warn = true) }
         StatRow("Sequence", state.latest?.sequence?.toString() ?: "-")
         StatRow("Glove uptime", state.latest?.let { clock(it.uptimeMs) } ?: "-")
         StatRow(

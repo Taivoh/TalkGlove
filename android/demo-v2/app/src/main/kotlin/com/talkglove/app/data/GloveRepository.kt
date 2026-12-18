@@ -23,7 +23,23 @@ import kotlinx.coroutines.launch
 
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
-    data class Streaming(val source: SourceKind) : ConnectionState
+
+    /** Opening the link; no frames yet. */
+    data class Connecting(val source: SourceKind, val name: String) : ConnectionState
+
+    /** Lines are arriving. */
+    data class Streaming(val source: SourceKind, val name: String) : ConnectionState
+
+    /** The link dropped or would not open; retrying with backoff until [GloveRepository.disconnect]. */
+    data class Reconnecting(val source: SourceKind, val name: String, val attempt: Int, val reason: String) : ConnectionState
+
+    val sourceOrNull: SourceKind?
+        get() = when (this) {
+            Disconnected -> null
+            is Connecting -> source
+            is Streaming -> source
+            is Reconnecting -> source
+        }
 }
 
 data class GloveState(
@@ -35,6 +51,8 @@ data class GloveState(
     val simulatorPose: String? = null,
     /** The pose the simulator is held on, or null when it cycles through all of them. */
     val simulatorFixedPoseId: String? = null,
+    /** Why the last connection attempt failed, if it did. */
+    val lastError: String? = null,
 ) {
     val isSimulator: Boolean get() = simulatorPose != null
 }
@@ -57,6 +75,7 @@ class GloveRepository(
     private var latest: Tg1Frame? = null
     private var connection: ConnectionState = ConnectionState.Disconnected
     private var streamJob: Job? = null
+    private var lastError: String? = null
 
     private val _frames = MutableSharedFlow<Tg1Frame>(extraBufferCapacity = 64)
 
@@ -79,20 +98,51 @@ class GloveRepository(
         }
     }
 
-    fun connect(kind: SourceKind) {
-        val source = when (kind) {
-            SourceKind.SIMULATOR -> SimulatorSource(simulator, clock)
-            SourceKind.HC05 -> return // Milestone 3
-        }
+    fun connectSimulator() = connect(SimulatorSource(simulator, clock), SourceKind.SIMULATOR.label)
+
+    /**
+     * Starts streaming from [source], replacing any current source. A source that fails or ends (for example
+     * the HC-05 going out of range) is retried with backoff until [disconnect] is called.
+     */
+    fun connect(source: GloveSource, name: String) {
         scope.launch(worker) {
             streamJob?.cancel()
             diagnostics.reset()
             latest = null
-            connection = ConnectionState.Streaming(kind)
+            lastError = null
+            streamJob = scope.launch(worker) { runWithReconnect(source, name) }
+        }
+    }
+
+    private suspend fun runWithReconnect(source: GloveSource, name: String) {
+        var attempt = 0
+        while (true) {
+            connection = if (attempt == 0) ConnectionState.Connecting(source.kind, name)
+            else ConnectionState.Reconnecting(source.kind, name, attempt, lastError ?: "")
             publish()
-            streamJob = scope.launch(worker) {
-                source.lines().collect { line -> onLine(line) }
+            try {
+                source.lines().collect { line ->
+                    if (connection !is ConnectionState.Streaming) {
+                        connection = ConnectionState.Streaming(source.kind, name)
+                        attempt = 0
+                        lastError = null
+                    }
+                    onLine(line)
+                }
+                lastError = "Link closed"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                // Permission was revoked: retrying cannot help.
+                lastError = "Bluetooth permission missing"
+                connection = ConnectionState.Disconnected
+                publish()
+                return
+            } catch (e: Exception) {
+                lastError = e.message ?: e::class.java.simpleName
             }
+            attempt++
+            delay(minOf(RECONNECT_MAX_MS, RECONNECT_BASE_MS shl minOf(attempt - 1, 4)))
         }
     }
 
@@ -101,6 +151,7 @@ class GloveRepository(
             streamJob?.cancel()
             streamJob = null
             connection = ConnectionState.Disconnected
+            lastError = null
             publish()
         }
     }
@@ -134,7 +185,7 @@ class GloveRepository(
     }
 
     private fun publish() {
-        val streamingSim = (connection as? ConnectionState.Streaming)?.source == SourceKind.SIMULATOR
+        val streamingSim = connection.sourceOrNull == SourceKind.SIMULATOR
         _state.value = GloveState(
             connection = connection,
             latest = latest,
@@ -142,10 +193,13 @@ class GloveRepository(
             simulatorConfig = simulator.config,
             simulatorPose = if (streamingSim) simulator.currentPose.name else null,
             simulatorFixedPoseId = simulator.fixedPose?.id,
+            lastError = lastError,
         )
     }
 
     private companion object {
         const val REFRESH_MS = 250L
+        const val RECONNECT_BASE_MS = 1_000L
+        const val RECONNECT_MAX_MS = 8_000L
     }
 }

@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.talkglove.app.data.ConnectionState
 import com.talkglove.app.data.GloveState
-import com.talkglove.app.data.SourceKind
 import com.talkglove.app.ui.common.BendBars
 import com.talkglove.app.ui.common.SimulatorPosePicker
 import com.talkglove.app.ui.monitor.MonitorViewModel
@@ -45,6 +44,7 @@ fun TranslateScreen(
     actions: TranslateViewModel,
     monitor: MonitorViewModel,
     simulatorPoses: List<SimPose>,
+    onConnectGlove: () -> Unit,
 ) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
@@ -55,7 +55,10 @@ fun TranslateScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text("Not connected", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { monitor.connect(SourceKind.SIMULATOR) }) { Text("Start simulator") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onConnectGlove) { Text("Connect glove") }
+                        OutlinedButton(onClick = monitor::connectSimulator) { Text("Start simulator") }
+                    }
                 }
             }
         }

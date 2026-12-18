@@ -33,6 +33,15 @@ The app has a bottom bar with **Translate**, **Monitor** and **Calibrate**. The 
 - **Calibrate** (Milestone 2): flat hand, then fist, 2 s each after a countdown. Per-finger counts are checked (each finger must drop at least 40 counts) and saved. Labelled 2 s recordings export as CSV in the `tools/collect.py` layout, including the calibration runs as `CAL_FLAT` and `CAL_FIST`.
 - With the simulator, Translate and Calibrate have a pose picker to hold any of the 15 signs. Calibration poses the simulated hand by itself.
 
+## Connecting the glove (HC-05)
+
+1. Pair the HC-05 in Android **Settings → Bluetooth**. The PIN is usually 1234. The firmware spec renames it to `TalkGlove`.
+2. In the app, tap the source chip in the top bar and choose **HC-05 glove…**, or use **Connect glove**. The dialog takes you through each step in turn: the Nearby devices permission (Android 12+), turning Bluetooth on, then picking the paired device. Names containing HC-05 or TalkGlove are listed first.
+3. The app opens an RFCOMM socket with the SPP UUID `00001101-0000-1000-8000-00805F9B34FB`. It tries a secure socket first, then an insecure one, which some HC-05 firmware needs. The 38,400 baud rate is set on the module (`AT+UART=38400,0,0`). The phone side of SPP has no baud rate.
+4. If the link drops, the app retries after 1, 2, 4 and 8 s, and then every 8 s, until you disconnect. The Monitor shows the status and the last error.
+
+The app never scans, so it asks for neither `BLUETOOTH_SCAN` nor location. Bluetooth is not a required feature, so the app still installs on emulators and runs the simulator.
+
 ## Recognition
 
 1. Bend per finger = (flat - counts) / (flat - fist), clamped to 0..1, averaged over 5 frames.
@@ -45,7 +54,7 @@ The app has a bottom bar with **Translate**, **Monitor** and **Calibrate**. The 
 
 1. **Skeleton, simulator, Raw Sensor Monitor.** Done.
 2. **Calibration with CSV export, `:classifier`, Live Translate with TTS.** Done, on the simulator.
-3. HC-05 over Bluetooth Classic RFCOMM: `BLUETOOTH_CONNECT`, a picker for paired devices, reconnect. Needs the firmware switched to SoftwareSerial at 38,400.
+3. **HC-05 over Bluetooth Classic RFCOMM.** Done in the app: `BLUETOOTH_CONNECT`, a picker for paired devices, and automatic reconnect. Still to verify on real hardware.
 4. Tuning on the real glove (B / 5 / HELLO, A / YES) and demo polish.
 
 ## Build and test
