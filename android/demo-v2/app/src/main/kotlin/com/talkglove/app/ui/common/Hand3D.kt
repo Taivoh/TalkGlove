@@ -46,7 +46,7 @@ fun Hand3D(bend: DoubleArray?, frame: Tg1Frame?, modifier: Modifier = Modifier, 
     Canvas(modifier.fillMaxWidth().height(height)) {
         val model = HandPose(b.map { it.toDouble() }).segments()
         val rot = Rotation(pitch.toDouble() - 0.25, roll.toDouble(), 0.35)
-        val scale = size.minDimension * 0.3f
+        val scale = size.minDimension * 0.4f
         val center = Offset(size.width / 2, size.height * 0.86f)
         fun project(p: V3): Pair<Offset, Double> {
             val r = rot.apply(p)

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalkGlove app preview</title>
+<meta name="claude:search" content="A browser preview of the TalkGlove Android app for an ASL sign language glove. Pick a hand sign on the simulated glove and watch the app recognize it, build a sentence, speak it, explain its reading, and show live sensor data. Looks like a phone screen beside a glove control panel; a web demo or emulator of a mobile app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#eef1f3,#1f2327);--ink:light-dark(#0e1114,#eef1f3);--soft:light-dark(#5b6670,#9aa5ae);--line:light-dark(#c3cad0,#333a40);--phone:light-dark(#ffffff,#111416);--card:light-dark(#f1f4f6,#1c2024);--acc:#e8251a;--pri:light-dark(#0b5cad,#6cb0ff);--pric:light-dark(#dbe9f8,#17324d);--ok:light-dark(#1d7a3a,#5fd07f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:20px}
+header{padding:24px max(4vw,16px) 8px;max-width:1240px;margin:auto}
+header p{margin:8px 0 0;color:var(--soft);max-width:68ch}
+main{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;padding:16px max(4vw,16px) 40px;max-width:1240px;margin:auto;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.phone{background:#0e1114;border-radius:38px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.screen{background:var(--phone);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;height:min(820px,calc(100vh - 60px));min-height:560px}
+.top{display:flex;align-items:center;gap:6px;padding:12px 12px 8px;border-bottom:1px solid var(--line)}
+.top b{font-family:"Inter Tight",sans-serif;font-size:19px;flex:1}
+.chip{border:1px solid var(--line);background:none;color:inherit;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;min-height:34px}
+.chip.on{background:var(--pric);border-color:var(--pri)}
+.body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+nav button{background:none;border:0;color:var(--soft);font:inherit;font-size:13px;font-weight:600;padding:12px 0;min-height:48px;cursor:pointer}
+nav button.on{color:var(--pri);box-shadow:inset 0 3px 0 var(--pri)}
+.card{background:var(--card);border-radius:14px;padding:14px}
+.big{font:700 64px/1 "Inter Tight",sans-serif;text-align:center;color:var(--pri);min-height:64px}
+.big.off{color:var(--soft)}
+.muted{color:var(--soft);font-size:14px}
+.small{font-size:13px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pri);transition:width .1s}
+.bends{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px;text-align:center;font-size:12px;color:var(--soft)}
+.bends .col{height:70px;background:var(--line);border-radius:6px;position:relative;overflow:hidden}
+.bends .col i{position:absolute;left:0;right:0;bottom:0;background:var(--pri)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:0;background:var(--pri);color:light-dark(#fff,#0e1114);border-radius:20px;padding:9px 16px;font:600 14px Inter,sans-serif;cursor:pointer;min-height:40px}
+.btn.o{background:none;color:var(--pri);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sent{font:600 24px/1.25 "Inter Tight",sans-serif;min-height:40px;margin:6px 0}
+.why{background:var(--pric)}
+.fing{display:grid;grid-template-columns:52px 1fr 18px;gap:6px;align-items:center;font-size:12px}
+.track{position:relative;height:12px;background:var(--line);border-radius:3px}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--pri)}
+.track i.bad{background:var(--acc)}
+.track b{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink)}
+.bubbles{display:flex;flex-direction:column;gap:8px}
+.bub{max-width:80%;padding:10px 12px;border-radius:14px;background:var(--card)}
+.bub.me{align-self:flex-end;background:var(--pric)}
+.bub small{display:block;color:var(--soft);font-size:12px}
+.bub span{font-size:20px}
+.bub:not(.me) span{font-size:24px}
+input[type=text]{font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--phone);color:var(--ink);flex:1;min-height:44px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:4px 6px;text-align:right;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left}
+canvas{width:100%;height:110px;display:block}
+#hand3d{color:var(--pri)}
+.glove{background:var(--panel);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.glove h2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.poses{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.pose{border:1px solid var(--line);background:var(--phone);color:var(--ink);border-radius:12px;padding:10px;text-align:left;cursor:pointer;font:inherit;min-height:64px}
+.pose b{display:block;font:700 18px "Inter Tight",sans-serif}
+.pose small{color:var(--soft);font-size:12px;line-height:1.25;display:block}
+.pose.on{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.hand{display:flex;gap:10px;align-items:flex-end;height:120px;padding:0 6px}
+.hand div{flex:1;background:light-dark(#b9c2c9,#3a4249);border-radius:10px 10px 4px 4px;transition:height .25s;position:relative}
+.hand div span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:12px;color:var(--soft)}
+.note{font-size:13px;color:var(--soft)}
+.show{position:absolute;inset:0;background:var(--pric);display:none;align-items:center;justify-content:center;padding:24px;text-align:center;font:700 52px/1.1 "Inter Tight",sans-serif;cursor:pointer;border-radius:28px}
+.screen{position:relative}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.sw input{width:22px;height:22px;accent-color:var(--pri)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>TalkGlove app preview</h1>
+<p>The demo-v2 app's screens in your browser, driven by a simulated glove. Pick a sign on the right and the app recognizes it with the same rules as the Kotlin recognizer, shows it on a live 3D hand, and builds a sentence. It's a preview, not the Android build: the real app also has Bluetooth, speech-to-text and the Review timeline.</p>
+</header>
+<main>
+<div class="phone"><div class="screen">
+  <div class="top"><b>TalkGlove</b><button class="chip" id="profChip">Me</button><button class="chip on" id="srcChip">Simulator</button></div>
+  <div class="body" id="view"></div>
+  <nav id="nav"></nav>
+  <div class="show" id="show"></div>
+</div></div>
+
+<section class="glove">
+  <h2><span>Simulated glove</span><span class="note" id="rate">20 Hz</span></h2>
+  <div class="hand" id="hand"></div>
+  <div style="height:8px"></div>
+  <div class="poses" id="poses"></div>
+  <div class="row">
+    <button class="btn" id="demo">Play a demo sentence</button>
+    <label class="sw" style="gap:10px"><input type="checkbox" id="sloppy"> Sloppy fingers</label>
+    <label class="sw" style="gap:10px"><input type="checkbox" id="bias" checked> Gyro offset</label>
+  </div>
+  <p class="note">Hold a sign for under a second and the app commits it. Motion signs need the motion: YES nods, HELLO pushes outward, CLEAR waves side to side. Same flex divider physics as the app's simulator: flat around 293 counts, bending lowers the count.</p>
+</section>
+</main>
+
+<script>
+// Port of Hand3D.kt (same geometry), shared by the web preview.
+function drawHand3D(cv,bend,fr,colors){
+  const w=cv.clientWidth,h=cv.clientHeight,dpr=window.devicePixelRatio||1;
+  if(cv.width!=Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+  let pitch=0,roll=0;
+  if(fr){const [ax,ay,az]=fr.a;if(Math.hypot(ax,ay,az)>=200){pitch=Math.max(-1.2,Math.min(1.2,Math.atan2(az,-ay)));roll=Math.max(-1.2,Math.min(1.2,Math.atan2(ax,-ay)))}}
+  const P=pitch-.25,R=roll,Y=.35,cp=Math.cos(P),sp=Math.sin(P),cr=Math.cos(R),sr=Math.sin(R),cy=Math.cos(Y),sy=Math.sin(Y);
+  const rot=([a,b,c])=>{const x1=a*cr-b*sr,y1=a*sr+b*cr,z1=c;const y2=y1*cp-z1*sp,z2=y1*sp+z1*cp;return [x1*cy+z2*sy,y2,-x1*sy+z2*cy]};
+  const sc=Math.min(w,h)*.4,cx=w/2,cyy=h*.86;
+  const proj=p=>{const r=rot(p),k=4/(4-r[2]);return [cx+r[0]*k*sc,cyy-r[1]*k*sc,r[2]]};
+  const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],norm=a=>{const l=Math.hypot(...a);return mul(a,1/l)};
+  const JM=[1.4,1.65,1.15];
+  const F=[[[.33,1,0],[.44,.27,.2],.12],[[.11,1.04,0],[.48,.3,.22],.125],[[-.11,1,0],[.45,.28,.2],.12],[[-.32,.92,0],[.36,.22,.17],.105]];
+  const segs=[];
+  F.forEach(([base,bones,wd],k)=>{const b=bend[k+1];let p=base,ang=0;bones.forEach((len,j)=>{ang+=b*JM[j];const e=add(p,mul([0,Math.cos(ang),Math.sin(ang)],len));segs.push([p,e,wd]);p=e})});
+  const t=bend[0];let p=[.42,.12,.05];
+  const dirs=[[.55,.75,.25],[.35,.85,.3],[.2,.9,.3]],bent=[[-.35,.55,.75],[-.85,.1,.5],[-.8,-.4,.4]];
+  [.34,.28,.22].forEach((len,j)=>{const d=norm(add(mul(dirs[j],1-t),mul(bent[j],t)));const e=add(p,mul(d,len));segs.push([p,e,.13]);p=e});
+  const palm=[[.42,0,0],[.46,1.02,0],[-.4,.96,0],[-.38,0,0]].map(proj);
+  x.beginPath();palm.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();
+  x.fillStyle=colors.palm;x.fill();x.lineWidth=2;x.strokeStyle=colors.edge;x.stroke();
+  x.lineCap="round";
+  segs.map(([a,b,wd])=>[proj(a),proj(b),wd]).sort((u,v)=>(u[0][2]+u[1][2])-(v[0][2]+v[1][2])).forEach(([a,b,wd])=>{
+    const depth=Math.max(0,Math.min(1,((a[2]+b[2])/2+.6)/1.2));
+    x.strokeStyle=colors.edge;x.lineWidth=wd*sc+3;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();
+    x.strokeStyle=colors.skin;x.globalAlpha=1;x.lineWidth=wd*sc;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();
+    x.fillStyle="rgba(0,0,0,"+(0.35*(1-depth))+")";x.strokeStyle=x.fillStyle;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();
+  });
+}
+</script>
+<script>
+{
+// ---------- Simulated glove (port of Tg1Simulator) ----------
+const R=10000, ADC=1023;
+const POSES=[
+ ["FIVE","5","Open hand","SSSSS"],["FIST","Fist","Plain fist","BBBBB"],["I","I","Little finger up","BBBBS"],["L","L","Thumb and index","SSBBB"],
+ ["W","W","Three fingers up","BSSSB"],["Y","Y","Thumb and little","SBBBS"],["I_LOVE_YOU","I LOVE YOU","Thumb, index, little","SSBBS"],
+ ["V","V","Index and middle","BSSBB"],["A","A","Fist, thumb at side","SBBBB"],["C","C","Curved hand","HHHHH"],["D","D","Index up, thumb half","HSBBB"],
+ ["F","F","Thumb and index touch","HHSSS"],["B","B","Flat, thumb folded","BSSSS"],["YES","YES","Fist and nod","BBBBB","NOD"],
+ ["HELLO","HELLO","Flat hand, push out","BSSSS","PUSH"],["CLEAR","CLEAR","Open hand, wave","SSSSS","WAVE"],
+ ["ROCK","Horns","Not a built-in sign","BSBBS"],["THREE","Three","Not a built-in sign","SSSBB"]
+].map(([id,label,hint,code,motion])=>({id,label,hint,code,motion:motion||"NONE",bend:[...code].map(c=>c=="S"?0:c=="H"?.5:1)}));
+const HAND={flat:[301,288,296,284,291],fist:[132,96,104,110,121]};
+const ohms=c=>R*(ADC/Math.min(ADC,Math.max(1,c))-1), counts=o=>ADC*R/(o+R);
+const noise=sd=>{let s=0;for(let i=0;i<4;i++)s+=Math.random();return (s-2)*sd*1.732};
+let pose=POSES[0], prevBend=pose.bend.slice(), poseAt=0, seq=0, up=0, sloppy=[0,0,0,0,0];
+const glove={bias:true};
+function setPose(p){
+  const now=curBend(); prevBend=now; pose=p; poseAt=up;
+  sloppy=document.getElementById('sloppy').checked?[0,1,2,3,4].map(i=>noise(i==0?.15:.1)):[0,0,0,0,0];
+  drawPoses();
+}
+function curBend(){const k=Math.min(1,(up-poseAt)/500);return pose.bend.map((b,i)=>prevBend[i]+(Math.min(1,Math.max(0,b+sloppy[i]))-prevBend[i])*k)}
+function nextFrame(){
+  const bend=curBend();
+  const flex=bend.map((b,f)=>{const rf=ohms(HAND.flat[f]),rb=ohms(HAND.fist[f]);return Math.round(Math.min(384,Math.max(72,counts(rf+b*(rb-rf))+noise(3))))});
+  let ax=noise(15),ay=-980+noise(15),az=120+noise(15);
+  const b=glove.bias?[6000,-9000,4000]:[0,0,0];
+  let gx=b[0]+noise(400),gy=b[1]+noise(400),gz=b[2]+noise(400);
+  const k=Math.sin(2*Math.PI*(up%1000)/1000)*(up-poseAt>250?1:0);
+  if(pose.motion=="WAVE"){gz+=150000*k;ax+=250*k}
+  if(pose.motion=="NOD"){gx+=120000*k;az+=200*k}
+  if(pose.motion=="PUSH"){ay+=300*k;gx+=20000*k}
+  const f={seq:seq++,up,flex,a:[ax,ay,az].map(Math.round),g:[gx,gy,gz].map(Math.round)};
+  up+=50; return f;
+}
+
+// ---------- Recognizer (port of :classifier) ----------
+const SHAPES=[["I","BBBBS"],["L","SSBBB"],["W","BSSSB"],["Y","SBBBS"],["I_LOVE_YOU","SSBBS"],["V","BSSBB"],["A","SBBBB"],["C","HHHHH"],["D","HSBBB"],["F","HHSSS"],["B","BSSSS"],["FIVE","SSSSS"],["FIST","BBBBB"]]
+ .map(([n,c])=>({n,c,l:[...c].map(x=>x=="S"?0:x=="H"?.5:1)}));
+const LABEL={I_LOVE_YOU:"I LOVE YOU",FIVE:"5",FIST:"fist"};
+const lab=n=>LABEL[n]||n;
+const SPOKEN={I_LOVE_YOU:"I love you",FIVE:"five",YES:"yes",HELLO:"hello",CLEAR:null};
+const REJ_D=1, REJ_M=.3, FAM=.4, CFG={nod:0,wave:2,nodT:40000,waveT:50000,dom:1.5,movG:30000,movA:80,win:20,min:8};
+const SLOW=new Set(["B","FIVE","A","HELLO"]);
+const FN=["Thumb","Index","Middle","Ring","Little"];
+function normalize(cal,fr){return fr.flex.map((c,f)=>{const a=ohms(cal.flat[f]),z=ohms(cal.fist[f]),s=z-a;return s<=0?0:Math.min(1,Math.max(0,(ohms(c)-a)/s))})}
+function match(n){
+  const r=SHAPES.map(s=>[s,s.l.reduce((t,v,i)=>t+Math.abs(n[i]-v),0)]).sort((x,y)=>x[1]-y[1]);
+  const [best,d1]=r[0],[sec,d2]=r[1];
+  return {best,d:d1,second:sec,m:d2-d1,ok:d1<=REJ_D&&d2-d1>=REJ_M,open:n.slice(1).reduce((t,v)=>t+v,0)<=FAM,fist:n.slice(1).reduce((t,v)=>t+1-v,0)<=FAM};
+}
+const std=a=>{const m=a.reduce((t,v)=>t+v,0)/a.length;return Math.sqrt(a.reduce((t,v)=>t+(v-m)**2,0)/a.length)};
+function motionOf(h){
+  if(h.length<CFG.min)return {m:"STILL",g:null};
+  const g=[0,1,2].map(i=>std(h.map(f=>f.g[i]))), a=[0,1,2].map(i=>std(h.map(f=>f.a[i])));
+  const dom=(ax,t)=>g[ax]>=t&&[0,1,2].filter(i=>i!=ax).every(i=>g[ax]>=CFG.dom*g[i]);
+  const m=dom(CFG.nod,CFG.nodT)?"NOD":dom(CFG.wave,CFG.waveT)?"WAVE":(g.some(v=>v>=CFG.movG)||a.some(v=>v>=CFG.movA))?"MOVING":"STILL";
+  return {m,g,a};
+}
+function makeRecognizer(){
+  const hist=[]; let cand=null,count=0,stable=null,last=null,need=6;
+  return function(fr,cal){
+    hist.push(fr); if(hist.length>CFG.win)hist.shift();
+    const rec=hist.slice(-5), bend=[0,0,0,0,0];
+    rec.forEach(f=>normalize(cal,f).forEach((v,i)=>bend[i]+=v/rec.length));
+    const sh=match(bend), mo=motionOf(hist);
+    let raw=null;
+    if(sh.open) raw=mo.m=="WAVE"?"CLEAR":(mo.m=="NOD"||mo.m=="MOVING")?"HELLO":sh.ok?sh.best.n:null;
+    else if(sh.fist) raw=mo.m=="NOD"?"YES":mo.m=="STILL"&&sh.ok?(sh.best.n=="FIST"?"A":sh.best.n):null;
+    else if(!sh.ok) raw=null;
+    else if(mo.m=="NOD"||mo.m=="WAVE") raw=null;
+    else raw=sh.best.n=="FIST"?"A":sh.best.n;
+    if(raw===cand)count++;else{cand=raw;count=1}
+    need=SLOW.has(raw)?14:6;
+    let committed=null;
+    if(count>=need&&stable!==cand){stable=cand;if(stable==null)last=null;else if(stable!==last){committed=stable;last=stable}}
+    return {raw,stable,committed,sh,mo,bend,hold:cand==null?0:Math.min(1,count/need)};
+  };
+}
+function explain(r){
+  const s=r.sh, d=[];
+  d.push(`Closest ${lab(s.best.n)} (distance ${s.d.toFixed(2)}), then ${lab(s.second.n)} (${(s.d+s.m).toFixed(2)}). Margin ${s.m.toFixed(2)}.`);
+  const want=w=>w=="S"?"straight":w=="H"?"half bent":"bent";
+  [...s.best.c].forEach((w,i)=>{const lv=w=="S"?0:w=="H"?.5:1;if(Math.abs(r.bend[i]-lv)>.25)d.push(`${FN[i]} should be ${want(w)} for ${lab(s.best.n)}.`)});
+  if(r.mo.g)d.push(`Gyro spread x ${(r.mo.g[0]/1000).toFixed(0)}, y ${(r.mo.g[1]/1000).toFixed(0)}, z ${(r.mo.g[2]/1000).toFixed(0)} dps. Nod needs 40 on x, wave 50 on z.`);
+  let h;
+  if(r.raw&&r.stable===r.raw)h=`${lab(r.raw)}: held long enough, accepted.`;
+  else if(r.raw)h=`${lab(r.raw)}: holding, ${Math.round(r.hold*100)}% of the hold time.`;
+  else if(s.fist&&(r.mo.m=="WAVE"||r.mo.m=="MOVING"))h="Fist is moving, but not a nod: neither A nor YES.";
+  else if(!s.ok&&s.d>REJ_D)h=`No sign: too far from every shape (${s.d.toFixed(2)}, limit 1.0).`;
+  else if(!s.ok)h=`No sign: between ${lab(s.best.n)} and ${lab(s.second.n)} (margin ${s.m.toFixed(2)}, needs 0.3).`;
+  else if(r.mo.m=="NOD"||r.mo.m=="WAVE")h=`No sign: ${lab(s.best.n)} is a still letter, and the hand is ${r.mo.m=="NOD"?"nodding":"waving"}.`;
+  else h="No sign.";
+  return {h,d};
+}
+const isLetter=n=>typeof n=="string"&&lab(n).length==1&&/[A-Z]/.test(lab(n));
+const tokLab=s=>typeof s=="object"?s.w:lab(s);
+function display(signs){let o="",pl=false;for(const s of signs){const l=isLetter(s);if(o&&!(l&&pl))o+=" ";o+=tokLab(s);pl=l}return o}
+const spoken=signs=>signs.map(s=>typeof s=="object"?s.w:s in SPOKEN?SPOKEN[s]:lab(s)).filter(Boolean).join(" ");
+
+// ---------- Custom signs and shortcuts (ports of CustomSigns.kt and Shortcuts.kt) ----------
+const l1=(a,b)=>a.reduce((t,v,i)=>t+Math.abs(v-b[i]),0);
+function makeCustom(){let cand=null,count=0,last=null;return function(r,signs){
+  let best=null,d=1e9;for(const s of signs){const x=l1(r.bend,s.levels);if(x<d){d=x;best=s}}
+  const other=Math.min(1e9,...signs.filter(s=>s!==best).map(s=>l1(r.bend,s.levels)));
+  const raw=best&&r.mo.g&&r.mo.m=="STILL"&&d<=.6&&d+.2<=r.sh.d&&other-d>=.3?best:null;
+  if(raw===cand)count++;else{cand=raw;count=1}
+  let committed=null;if(!raw&&count>=6)last=null;if(raw&&count>=6&&raw!==last){committed=raw;last=raw}
+  return {raw,committed};
+}}
+function makeShortcut(){let held=null,count=0,typed=false,fired=false;return function(r,bound){
+  const s=r.stable;if(s!==held){held=s;count=0;typed=false;fired=false}
+  if(!s){S.scProg=0;return null}
+  count++;if(r.committed===s)typed=true;
+  if(s!==bound||fired){S.scProg=0;return null}
+  S.scProg=Math.min(1,count/40);if(count<40)return null;fired=true;S.scProg=0;return {typed};
+}}
+
+// ---------- App state ----------
+const store={get(k,d){try{const v=localStorage.getItem("tg_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("tg_"+k,JSON.stringify(v))}catch(e){}}};
+const S={tab:"translate",r:null,transcript:[],history:[],speak:store.get("speak","EACH"),autoFin:store.get("autoFin",3),why:store.get("why",false),
+  talk:[],profiles:store.get("profiles",{Me:{flat:[301,288,296,284,291],fist:[132,96,104,110,121]}}),active:store.get("active","Me"),cal:null,calMsg:"",phase:null,frames:[],guided:null,lastFr:null};
+if(!(S.active in S.profiles))S.active=Object.keys(S.profiles)[0];
+const NOMINAL={flat:[293,293,293,293,293],fist:[72,72,72,72,72]};
+const cal=()=>S.profiles[S.active]||NOMINAL;
+let recognize=makeRecognizer(), finTimer=null, customOf=makeCustom(), shortcutOf=makeShortcut();
+S.customs=store.get("customs",[]); S.scOn=store.get("scOn",true); S.scProg=0; S.scNote="";
+
+function say(text){try{if(!text||!window.speechSynthesis)return;speechSynthesis.speak(new SpeechSynthesisUtterance(text))}catch(e){}}
+function finish(){
+  clearTimeout(finTimer); if(!S.transcript.length)return;
+  if(S.speak=="SENTENCE")say(spoken(S.transcript));
+  S.history.unshift(S.transcript); S.history=S.history.slice(0,20);
+  S.talk.push({me:true,t:display(S.transcript)}); S.transcript=[]; render();
+}
+function onCommit(sign){
+  if(S.guided){S.guided.got.push(sign);return}
+  if(sign=="CLEAR"){S.transcript=[];clearTimeout(finTimer);try{speechSynthesis.cancel()}catch(e){}render();return}
+  if(typeof sign=="object"){S.transcript.push({w:sign.word});if(S.speak=="EACH")say(sign.word)}
+  else{S.transcript.push(sign);if(S.speak=="EACH")say(SPOKEN[sign]===undefined?lab(sign):SPOKEN[sign])}
+  clearTimeout(finTimer); if(S.autoFin>0)finTimer=setTimeout(finish,S.autoFin*1000);
+  render();
+}
+
+// ---------- Views ----------
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const TABS=[["translate","Translate"],["talk","Talk"],["monitor","Monitor"],["calibrate","Calibrate"]];
+const nav=document.getElementById('nav'), view=document.getElementById('view');
+function bendsHTML(b){return `<div class="bends">${FN.map((n,i)=>`<div><div class="col"><i style="height:${Math.round((b?b[i]:0)*100)}%"></i></div>${n}</div>`).join('')}</div>`}
+function liveHTML(){
+  const r=S.r; const cw=S.custom&&S.custom.raw; const big=cw?cw.word:r&&r.stable?lab(r.stable):"—";
+  const reading=cw?`Your sign "${cw.word}"`:!r?"Waiting for frames":r.raw?`Reading ${lab(r.raw)}`:`Not a sign (closest shape ${lab(r.sh.best.n).toLowerCase()})`;
+  const mot=r?{NOD:" · nodding",WAVE:" · waving",MOVING:" · moving"}[r.mo.m]||"":"";
+  const conf=r?Math.max(0,Math.min(1,1-r.sh.d)):0;
+  return `<div class="big ${cw||r&&r.stable?'':'off'}" style="${big.length>8?'font-size:44px':''}">${esc(big)}</div><p class="muted" style="text-align:center;margin:6px 0">${esc(reading+mot)}</p>
+  <div class="bar"><i style="width:${conf*100}%"></i></div>
+  <p class="muted small" style="margin:6px 0 0">${r?`match distance ${r.sh.d.toFixed(2)} (reject above 1.0) · margin ${r.sh.m.toFixed(2)} (reject below 0.3)`:""}</p>
+  ${S.scProg?`<p style="margin:8px 0 4px;color:var(--acc);font-weight:600">Keep holding: finish the sentence</p><div class="bar"><i style="width:${S.scProg*100}%;background:var(--acc)"></i></div>`:""}${S.scNote?`<p style="margin:8px 0 0;color:var(--acc);font-weight:600">${esc(S.scNote)}</p>`:""}`;
+}
+function whyHTML(){
+  const r=S.r; if(!r)return "";
+  const e=explain(r);
+  return `<div class="card why"><h3 style="font-size:15px">Why</h3><p style="margin:4px 0 8px;font-weight:600">${esc(e.h)}</p>
+  ${r.raw&&r.stable!==r.raw?`<div class="bar" style="margin-bottom:8px"><i style="width:${r.hold*100}%"></i></div>`:""}
+  ${[...r.sh.best.c].map((w,i)=>{const lv=w=="S"?0:w=="H"?.5:1,off=Math.abs(r.bend[i]-lv)>.25;return `<div class="fing"><span>${FN[i]}</span><div class="track"><i class="${off?'bad':''}" style="width:${r.bend[i]*100}%"></i><b style="left:calc(${lv*100}% - ${lv*3}px)"></b></div><span>${w}</span></div>`}).join('')}
+  ${e.d.map(x=>`<p class="small" style="margin:6px 0 0">${esc(x)}</p>`).join('')}</div>`;
+}
+const V={
+ translate(){
+  const n=S.transcript.length;
+  return `<div class="card"><div id="live">${liveHTML()}</div><canvas id="hand3d" style="height:220px"></canvas></div>
+  <label class="sw"><span>Show why</span><input type="checkbox" id="whyT" ${S.why?"checked":""}></label>
+  <div class="card"><div class="muted small">Sentence</div><div class="sent">${esc(display(S.transcript))||"…"}</div>
+   <div class="row"><button class="btn" data-a="done" ${n?"":"disabled"}>Done</button><button class="btn o" data-a="speak" ${n?"":"disabled"}>Speak</button>
+   <button class="btn o" data-a="undo" ${n?"":"disabled"}>Undo</button><button class="btn o" data-a="show" ${n||S.history.length?"":"disabled"}>Show</button><button class="btn o" data-a="clear" ${n?"":"disabled"}>Clear</button></div>
+   <p class="muted small" style="margin:12px 0 4px">Speak</p><div class="row">${[["EACH","Each sign"],["SENTENCE","Whole sentence"],["OFF","Off"]].map(([k,l])=>`<button class="chip ${S.speak==k?'on':''}" data-speak="${k}">${l}</button>`).join('')}</div>
+   <p class="muted small" style="margin:12px 0 4px">Finish the sentence after a pause of</p><div class="row">${[0,2,3,5].map(s=>`<button class="chip ${S.autoFin==s?'on':''}" data-fin="${s}">${s?s+" s":"Never"}</button>`).join('')}</div>
+   <p class="muted small">The CLEAR gesture (open hand, side-to-side wave) throws the sentence away.</p></div>
+  <div class="card"><label class="sw"><span><b>Gesture shortcuts</b><br><span class="muted small">Hold A (fist) for 2 s to finish the sentence. In the app any command can be bound to a sign.</span></span><input type="checkbox" id="scT" ${S.scOn?"checked":""}></label></div>
+  <div id="whyBox">${S.why?whyHTML():""}</div>
+  ${S.history.length?`<div class="card"><div class="row" style="justify-content:space-between"><b>Earlier</b><button class="chip" data-a="clearHist">Clear</button></div>${S.history.map((h,i)=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(display(h))}</span><button class="chip" data-hist="${i}">Speak</button></div>`).join('')}</div>`:""}`;
+ },
+ talk(){
+  return `<p class="muted">Finish a signed sentence on Translate (Done, or pause) and it appears here. In the app, Listen turns the other person's speech into large text. Browsers block the microphone in this preview, so type their reply instead.</p>
+  <div class="bubbles">${S.talk.map(u=>`<div class="bub ${u.me?'me':''}"><small>${u.me?"Signed":"Heard"}</small><span>${esc(u.t)}</span></div>`).join('')}</div>
+  ${S.transcript.length?`<p style="color:var(--pri);margin:0">Signing: ${esc(display(S.transcript))}</p>`:""}
+  <form class="row" id="replyF"><input type="text" id="reply" placeholder="Their reply" autocomplete="off"><button class="btn">Add</button></form>
+  ${S.talk.length?`<button class="chip" data-a="clearTalk" style="align-self:start">Clear</button>`:""}`;
+ },
+ monitor(){
+  return `<div class="card"><b>Flex (raw counts)</b><canvas id="plot"></canvas><table id="mt"></table></div>
+  <div class="card"><b>IMU</b><table id="imu"></table></div>
+  <p class="muted small">In the app this screen also has link statistics and the 10-minute drop test. TG1 frames: 14 fields, 38,400 baud, one every 50 ms.</p>`;
+ },
+ calibrate(){
+  const c=S.profiles[S.active], g=S.guided;
+  return `${S.phase?`<div class="card"><h2>${esc(S.phase)}</h2><div class="bar" style="margin-top:10px"><i id="pbar" style="width:0%"></i></div></div>`:""}
+  ${S.calMsg?`<p style="color:var(--pri);margin:0">${esc(S.calMsg)}</p>`:""}
+  <div class="card"><b>Calibration for ${esc(S.active)}</b><p class="muted small">Records 2 s of a flat hand, then 2 s of a fist. Bending lowers the count, so flat is the high end. Here the simulated hand poses itself.</p>
+   <table><tr><th></th><th>Flat</th><th>Fist</th><th>Span</th></tr>${FN.map((n,i)=>{const k=c||NOMINAL;return `<tr><td>${n}</td><td>${k.flat[i]}</td><td>${k.fist[i]}</td><td>${k.flat[i]-k.fist[i]}</td></tr>`}).join('')}</table>
+   <p class="muted small">${c?"Saved":"Not calibrated: using nominal values"}</p>
+   <div class="row"><button class="btn" data-a="calib" ${S.phase?"disabled":""}>Calibrate</button>${c?`<button class="chip" data-a="reset">Reset</button>`:""}</div></div>
+  <div class="card"><b>Custom signs</b><p class="muted small">Make a still shape that isn't one of the 15 signs (try Horns or Three on the glove), give it a word, record 2 s. Translate then reads it as your word.</p>
+   <form class="row" id="customF"><input type="text" id="cword" placeholder="Word" autocomplete="off"><button class="btn" ${S.phase?"disabled":""}>Record</button></form>
+   ${S.customs.map((c,i)=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(c.word)} <span class="muted small">${c.levels.map(l=>l<.25?"S":l<.75?"H":"B").join("")}</span></span><button class="chip" data-delc="${i}">Delete</button></div>`).join('')}</div>
+  <div class="card"><b>Guided session</b><p class="muted small">Asks for every sign once in a random order, records it, then shows how the recognizer did for ${esc(S.active)}. The app asks twice and saves the CSV.</p>
+   <button class="btn" data-a="guided" ${S.phase?"disabled":""}>Start guided session</button>
+   ${g&&g.report?`<p style="margin:10px 0 4px;font-weight:600">${esc(S.active)}: ${Math.round(g.report.acc*100)}% correct (${g.report.n} signs)</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px" class="small">${g.report.per.map(([s,ok])=>`<span style="color:${ok?'inherit':'var(--acc)'}">${esc(lab(s))} ${ok?"✓":"✗"}</span>`).join('')}</div>`:""}</div>`;
+ }
+};
+function render(){
+  nav.innerHTML=TABS.map(([k,l])=>`<button class="${S.tab==k?'on':''}" data-tab="${k}">${l}</button>`).join('');
+  document.getElementById('profChip').textContent=S.active;
+  const st=view.scrollTop; view.innerHTML=V[S.tab](); view.scrollTop=st;
+  const cf=document.getElementById('customF'); if(cf)cf.addEventListener('submit',e=>{e.preventDefault();const w=document.getElementById('cword').value.trim().slice(0,24);if(w&&!S.phase)recordCustom(w)});
+  const f=document.getElementById('replyF'); if(f)f.addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('reply');if(i.value.trim()){S.talk.push({me:false,t:i.value.trim()});render();document.getElementById('reply')?.focus()}});
+}
+function liveUpdate(){
+  if(S.tab=="translate"){const l=document.getElementById('live');if(l)l.innerHTML=liveHTML();const w=document.getElementById('whyBox');if(w&&S.why)w.innerHTML=whyHTML()}
+  if(S.tab=="monitor")drawMonitor();
+}
+const hist=[];
+function drawMonitor(){
+  const cv=document.getElementById('plot'); if(!cv||!S.lastFr)return;
+  const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1; if(cv.width!=w*dpr){cv.width=w*dpr;cv.height=h*dpr}
+  const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h);
+  const cols=["#e53935","#fb8c00","#43a047","#1e88e5","#8e24aa"];
+  const y=v=>h-(v-60)/(400-60)*h;
+  x.strokeStyle="rgba(128,128,128,.5)";x.setLineDash([4,4]);[72,293,384].forEach(v=>{x.beginPath();x.moveTo(0,y(v));x.lineTo(w,y(v));x.stroke()});x.setLineDash([]);
+  for(let f=0;f<5;f++){x.strokeStyle=cols[f];x.lineWidth=2;x.beginPath();hist.forEach((fr,i)=>{const px=i/(100-1)*w;i?x.lineTo(px,y(fr.flex[f])):x.moveTo(px,y(fr.flex[f]))});x.stroke()}
+  const fr=S.lastFr;
+  document.getElementById('mt').innerHTML=`<tr>${FN.map((n,i)=>`<th style="color:${cols[i]}">${n}</th>`).join('')}</tr><tr>${fr.flex.map(v=>`<td>${v}</td>`).join('')}</tr>`;
+  document.getElementById('imu').innerHTML=`<tr><th></th><th>x</th><th>y</th><th>z</th></tr><tr><td>Accel mg</td>${fr.a.map(v=>`<td>${v}</td>`).join('')}</tr><tr><td>Gyro mdps</td>${fr.g.map(v=>`<td>${v}</td>`).join('')}</tr><tr><td>Seq</td><td colspan="3">${fr.seq}</td></tr>`;
+}
+
+// ---------- Glove panel ----------
+const posesEl=document.getElementById('poses'), handEl=document.getElementById('hand');
+function drawPoses(){posesEl.innerHTML=POSES.map(p=>`<button class="pose ${p===pose?'on':''}" data-pose="${p.id}"><b>${esc(p.label)}</b><small>${esc(p.hint)}</small></button>`).join('')}
+handEl.innerHTML=FN.map(n=>`<div><span>${n}</span></div>`).join('');
+function drawHand(){const b=curBend();[...handEl.children].forEach((d,i)=>d.style.height=(100-b[i]*70)+"%")}
+drawPoses();
+
+// ---------- Calibrate and guided ----------
+async function capture(label,poseId,ms){
+  S.phase=label; render(); const bar=()=>document.getElementById('pbar');
+  if(poseId)setPose(POSES.find(p=>p.id==poseId));
+  const t0=performance.now(), out=[];
+  while(performance.now()-t0<ms){await new Promise(r=>setTimeout(r,50));out.push(S.lastFr);const b=bar();if(b)b.style.width=Math.min(100,(performance.now()-t0)/ms*100)+"%"}
+  return out;
+}
+async function calibrate(){
+  const keep=pose;
+  await capture("Get ready: hold your hand flat","FIVE",1500); const flat=await capture("Hold still: recording flat hand",null,2000);
+  await capture("Get ready: make a fist","FIST",1500); const fist=await capture("Hold still: recording fist",null,2000);
+  const mean=fs=>[0,1,2,3,4].map(i=>Math.round(fs.reduce((t,f)=>t+f.flex[i],0)/fs.length));
+  S.profiles[S.active]={flat:mean(flat),fist:mean(fist)}; store.set("profiles",S.profiles);
+  S.phase=null; S.calMsg="Calibration saved"; setPose(keep); recognize=makeRecognizer(); render();
+}
+async function recordCustom(word){
+  const keep=pose;
+  await capture("Get ready to sign",null,1500); const fs=await capture(`Hold the shape for "${word}"`,null,2000);
+  const levels=[0,1,2,3,4].map(i=>fs.reduce((t,f)=>t+normalize(cal(),f)[i],0)/fs.length);
+  const clash=SHAPES.map(s=>[s,l1(levels,s.l)]).sort((a,b)=>a[1]-b[1])[0];
+  if(motionOf(fs).m!="STILL")S.calMsg="The hand moved. Hold it steady and record again.";
+  else if(clash[1]<.6)S.calMsg=`That looks like ${lab(clash[0].n=="FIST"?"A":clash[0].n)}, a built-in sign. Try a more different shape.`;
+  else{S.customs=S.customs.filter(c=>c.word.toLowerCase()!=word.toLowerCase()).concat([{word,levels}]);store.set("customs",S.customs);S.calMsg=`Saved "${word}". Make the shape on Translate to use it.`}
+  S.phase=null; setPose(keep); render();
+}
+async function guided(){
+  const keep=pose, order=POSES.filter(p=>p.id!="FIST").sort(()=>Math.random()-.5), per=[];
+  S.guided={got:[]};
+  for(const [i,p] of order.entries()){
+    await capture(`${i+1} of ${order.length} · get ready: ${p.label}`,p.id=="C"?"I":"C",1200);
+    recognize=makeRecognizer(); S.guided.got=[];
+    await capture(`Hold ${p.label}: ${p.hint.toLowerCase()}`,p.id,2000);
+    per.push([p.id,S.guided.got.includes(p.id)]);
+  }
+  S.guided={report:{n:per.length,acc:per.filter(x=>x[1]).length/per.length,per}};
+  S.phase=null; S.calMsg="Guided session done."; setPose(keep); render();
+}
+
+// ---------- Events ----------
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button'); if(!t)return;
+  const d=t.dataset;
+  if(d.tab){S.tab=d.tab;render();return}
+  if(d.pose){if(!S.phase)setPose(POSES.find(p=>p.id==d.pose));return}
+  if(d.speak){S.speak=d.speak;store.set("speak",S.speak);render();return}
+  if(d.fin){S.autoFin=+d.fin;store.set("autoFin",S.autoFin);if(!S.autoFin)clearTimeout(finTimer);render();return}
+  if(d.delc){S.customs.splice(+d.delc,1);store.set("customs",S.customs);render();return}
+  if(d.hist){say(spoken(S.history[+d.hist]));return}
+  const a=d.a;
+  if(a=="done")finish();
+  if(a=="speak")say(spoken(S.transcript));
+  if(a=="undo"){S.transcript.pop();render()}
+  if(a=="clear"){S.transcript=[];clearTimeout(finTimer);render()}
+  if(a=="clearHist"){S.history=[];render()}
+  if(a=="clearTalk"){S.talk=[];render()}
+  if(a=="show"){const s=document.getElementById('show');s.textContent=display(S.transcript.length?S.transcript:S.history[0]||[]);s.style.display="flex"}
+  if(a=="calib"&&!S.phase)calibrate();
+  if(a=="reset"){S.profiles[S.active]=null;store.set("profiles",S.profiles);S.calMsg="Back to the nominal calibration";render()}
+  if(a=="guided"&&!S.phase)guided();
+});
+document.getElementById('show').addEventListener('click',e=>e.currentTarget.style.display="none");
+document.addEventListener('change',e=>{if(e.target.id=="scT"){S.scOn=e.target.checked;store.set("scOn",S.scOn)}if(e.target.id=="whyT"){S.why=e.target.checked;store.set("why",S.why);render()}if(e.target.id=="bias")glove.bias=e.target.checked});
+document.getElementById('profChip').addEventListener('click',()=>{
+  const names=Object.keys(S.profiles), i=names.indexOf(S.active);
+  if(i==names.length-1&&names.length<4){const n="Person "+(names.length+1);S.profiles[n]=null;S.active=n}else S.active=names[(i+1)%names.length];
+  store.set("profiles",S.profiles);store.set("active",S.active);recognize=makeRecognizer();S.calMsg=`Now ${S.active}${S.profiles[S.active]?"":" (not calibrated)"}`;render();
+});
+document.getElementById('profChip').title="Tap to switch person; a new person is added after the last";
+let demoT=null;
+document.getElementById('demo').addEventListener('click',async()=>{
+  if(demoT)return; demoT=1; S.tab="translate"; render();
+  for(const id of ["HELLO","FIVE","I_LOVE_YOU","FIVE","L","V","FIVE","YES"]){if(!demoT)break;setPose(POSES.find(p=>p.id==id));await new Promise(r=>setTimeout(r,id=="FIVE"?700:1800))}
+  setPose(POSES[0]); demoT=null; if(S.autoFin==0)finish();
+});
+
+// ---------- 20 Hz loop ----------
+setInterval(()=>{
+  const fr=nextFrame(); S.lastFr=fr; hist.push(fr); if(hist.length>100)hist.shift();
+  const r=recognize(fr,cal()); S.r=r;
+  const c=customOf(r,S.customs); S.custom=c;
+  const sc=S.scOn&&!S.guided?shortcutOf(r,"A"):null;
+  if(sc){if(sc.typed&&S.transcript[S.transcript.length-1]=="A")S.transcript.pop();const t=S.transcript.slice();if(S.speak=="EACH")say(spoken(t));finish();S.scNote="A held: finish the sentence";setTimeout(()=>{S.scNote="";},2000);render()}
+  else if(c.committed)onCommit(c.committed);
+  else if(!c.raw&&r.committed)onCommit(r.committed);
+  const h3=document.getElementById('hand3d');if(h3){const st=getComputedStyle(document.documentElement);drawHand3D(h3,r.bend,fr,{palm:st.getPropertyValue('--pric').trim()||"#dbe9f8",edge:"rgba(0,0,0,.35)",skin:getComputedStyle(h3).color})}
+  drawHand(); liveUpdate();
+},50);
+render();
+}
+</script>
+</body>
+</html>

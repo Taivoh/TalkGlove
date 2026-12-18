@@ -59,7 +59,7 @@ The app never scans, so it asks for neither `BLUETOOTH_SCAN` nor location. Bluet
 2. **Calibration with CSV export, `:classifier`, Live Translate with TTS.** Done, on the simulator.
 3. **HC-05 over Bluetooth Classic RFCOMM.** Done in the app: `BLUETOOTH_CONNECT`, a picker for paired devices, and automatic reconnect. Still to verify on real hardware.
 4. **Tuning.** Hardware-free part done: a simulated-wearer accuracy report, a CSV evaluator for real recordings, CSV replay in the app, and review fixes (gyro offset, orientation-proof movement trigger, glitch-proof drop counter), and a virtual glove that runs the real firmware. Tuning on the real glove waits for hardware.
-5. **Demo features.** Sentence builder, why view, per-person profiles, guided session with an on-phone accuracy report, Talk mode and the Review timeline. Done on the simulator. Custom signs, a 3D hand and gesture shortcuts wait for the real glove.
+5. **Demo features.** Sentence builder, why view, per-person profiles, guided session with an on-phone accuracy report, Talk mode and the Review timeline. Done on the simulator. 6. **Hardware-later features, built early.** A live 3D hand on Translate (finger bends, tilt from the accelerometer assuming the IMU pod lies flat on the back of the hand), custom signs (record a still shape on Calibrate and give it a word; read only when clearly nearer than any built-in shape), and gesture shortcuts (hold a sign 2 s to finish, speak, undo or clear; holding A finishes by default). All three need re-checking on the real glove.
 
 ## Accuracy report
 
