@@ -1,0 +1,2 @@
+# Raw HC-05 byte streams: keep CR+LF exactly as the firmware sends it.
+*.tg1 -text
