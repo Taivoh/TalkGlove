@@ -44,6 +44,7 @@ import com.talkglove.app.ui.calibrate.CalibrateViewModel
 import com.talkglove.app.ui.monitor.MonitorScreen
 import com.talkglove.app.ui.monitor.MonitorViewModel
 import com.talkglove.app.ui.translate.TranslateScreen
+import com.talkglove.app.ui.common.ProfileChip
 import com.talkglove.app.ui.translate.TranslateViewModel
 
 /** The three demo screens, in bottom-bar order. */
@@ -64,6 +65,8 @@ fun TalkGloveApp() {
     val state by monitor.state.collectAsStateWithLifecycle()
     val translateState by translate.state.collectAsStateWithLifecycle()
     val calibrateState by calibrate.state.collectAsStateWithLifecycle()
+    val profiles by calibrate.profiles.collectAsStateWithLifecycle()
+    val activeProfile by calibrate.activeProfile.collectAsStateWithLifecycle()
     var showConnect by rememberSaveable { mutableStateOf(false) }
     val connectGlove = { showConnect = true }
     val context = LocalContext.current
@@ -85,6 +88,7 @@ fun TalkGloveApp() {
             TopAppBar(
                 title = { Text("TalkGlove") },
                 actions = {
+                    ProfileChip(calibrate, profiles, activeProfile)
                     SourceChip(
                         connection = state.connection,
                         onSimulator = monitor::connectSimulator,

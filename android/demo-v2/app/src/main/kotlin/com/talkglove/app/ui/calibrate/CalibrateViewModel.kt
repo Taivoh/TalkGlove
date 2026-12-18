@@ -66,7 +66,7 @@ class CalibrateViewModel(
     private val store: CalibrationStore,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(CalibrateUiState(saved = store.calibration.value))
+    private val _state = MutableStateFlow(CalibrateUiState(saved = store.calibration.value, user = csvUser(store.active.value)))
     val state: StateFlow<CalibrateUiState> = _state.asStateFlow()
 
     private val rows = mutableListOf<LabeledFrame>()
@@ -74,6 +74,7 @@ class CalibrateViewModel(
 
     init {
         viewModelScope.launch { store.calibration.collect { cal -> _state.update { it.copy(saved = cal) } } }
+        viewModelScope.launch { store.active.collect { p -> _state.update { it.copy(user = csvUser(p), candidate = null, issues = emptyList()) } } }
     }
 
     /** Flat for 2 s, then fist for 2 s, each after a 2 s countdown. With the simulator, it poses the hand itself. */
@@ -111,6 +112,15 @@ class CalibrateViewModel(
         store.clear()
         _state.update { it.copy(message = "Back to the nominal calibration") }
     }
+
+    val profiles: StateFlow<List<String>> = store.profiles
+    val activeProfile: StateFlow<String> = store.active
+
+    fun isCalibrated(profile: String) = store.isCalibrated(profile)
+    fun selectProfile(name: String) { if (!_state.value.busy) store.select(name) }
+    fun addProfile(name: String): Boolean = !_state.value.busy && store.add(name)
+    fun renameProfile(from: String, to: String): Boolean = store.rename(from, to)
+    fun deleteProfile(name: String) { if (!_state.value.busy) store.delete(name) }
 
     fun setUser(user: String) = _state.update { it.copy(user = user.filter { c -> c.isLetterOrDigit() || c == '_' }.take(16)) }
 
@@ -205,3 +215,6 @@ class CalibrateViewModel(
         }
     }
 }
+
+/** A person's name as a CSV user id: no spaces or commas. */
+fun csvUser(profile: String): String = profile.replace(' ', '_').filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(16).ifEmpty { "u1" }

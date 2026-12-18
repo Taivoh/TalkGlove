@@ -87,7 +87,7 @@ fun TranslateScreen(
         if (!ui.calibrated) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                 Text(
-                    "Using the nominal calibration. Calibrate (flat hand, then fist) for reliable signs.",
+                    "Not calibrated for this person yet. Calibrate (flat hand, then fist) for reliable signs.",
                     Modifier.padding(12.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
