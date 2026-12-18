@@ -33,12 +33,24 @@ int16_t read16() {
   return (int16_t)((hi << 8) | lo);
 }
 
+uint8_t mpuRead8(uint8_t reg) {
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return 0xFF;
+  if (Wire.requestFrom(MPU_ADDR, (uint8_t)1) != 1) return 0xFF;
+  return Wire.read();
+}
+
+// Register setup from the design doc (Rev 2.4, "MPU6050 register configuration").
 bool mpuInit() {
   Wire.beginTransmission(MPU_ADDR);
   if (Wire.endTransmission() != 0) return false;
-  mpuWrite(0x6B, 0x00);   // wake up
-  mpuWrite(0x1C, 0x08);   // accelerometer +-4 g
-  mpuWrite(0x1B, 0x08);   // gyroscope +-500 deg/s
+  if (mpuRead8(0x75) != 0x68) return false;   // WHO_AM_I: the right chip answers at 0x68
+  mpuWrite(0x6B, 0x01);   // PWR_MGMT_1: wake up, clock from the X-gyro PLL
+  mpuWrite(0x19, 0x09);   // SMPLRT_DIV: 1 kHz / (1 + 9) = 100 Hz
+  mpuWrite(0x1A, 0x05);   // CONFIG: low-pass filter ~10 Hz (~14 ms delay), no aliasing at 20 Hz
+  mpuWrite(0x1B, 0x08);   // GYRO_CONFIG: +-500 deg/s, 65.5 counts per deg/s
+  mpuWrite(0x1C, 0x08);   // ACCEL_CONFIG: +-4 g, 8,192 counts per g
   return true;
 }
 
@@ -80,7 +92,13 @@ void loop() {
   uint32_t now = millis();
   if ((int32_t)(now - nextTick) < 0) return;
   nextTick += PERIOD_MS;
-  if ((int32_t)(now - nextTick) >= 0) nextTick = now + PERIOD_MS;   // fell behind: resync instead of bursting
+  if ((int32_t)(now - nextTick) >= 0) {
+    // Fell a whole period or more behind: skip the missed frames instead of bursting, but use up
+    // their sequence numbers so the phone sees the gap (and the uptime agrees with it).
+    uint32_t missed = (now - nextTick) / PERIOD_MS + 1;
+    seq += missed;
+    nextTick += missed * PERIOD_MS;
+  }
 
   int flex[5];
   for (uint8_t i = 0; i < 5; i++) {
