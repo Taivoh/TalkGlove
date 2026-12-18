@@ -5,7 +5,7 @@ Arduino Nano A000005 · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Cla
 
 **Revision:** 2.4 · **Updated:** 18 December 2026 · **Author:** Ilia State University CE490A TalkGlove Project Team
 
-> Converted to Markdown from `TalkGlove_Design_Documentation_Rev_2_4.pdf`. Figures are in [`design-figures/`](./design-figures). Page numbers in the text refer to the original PDF.
+> Converted to Markdown from `TalkGlove_Design_Documentation_Rev_2_4_with_UserGuide.pdf`. Figures (including the Appendix A user-guide figures U1–U4) are in [`design-figures/`](./design-figures). Page numbers in the text refer to the original PDF.
 >
 > **Repository status vs. this document (18 Dec 2026):** the text below is the Rev 2.4 document as written. Since it was drafted, the repository has gained a first firmware sketch, [`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino) (TG1 at 20 Hz over USB serial at 115,200 baud; HC-05 at 38,400 baud not wired in yet), and a simulator-only Android demo, [`android/demo-v1`](../android/demo-v1/), kept as a reference archive. Neither has been tested on hardware, and the Bluetooth companion app described here is still to be implemented.
 
@@ -23,6 +23,7 @@ Arduino Nano A000005 · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Cla
 | 11–14 | [Recognition target and sign list](#recognition-target-and-reject-path); [firmware/calibration](#firmware-and-calibration-plan); [raw-monitor app](#android-raw-sensor-monitor) |
 | 14–16 | [Assembly checks and power supply](#assembly-and-verification-checklist); [risks/safety](#engineering-risks-and-troubleshooting); [team assignments](#team-responsibilities) |
 | 16 | [Numbered technical references](#technical-references) |
+| 17–18 | [Planned User Guide (Appendix A)](#appendix-a-planned-user-guide) |
 
 ---
 
@@ -437,6 +438,54 @@ Sources are numbered by first technical topic and identify which specific claims
 13. **Arduino Project Hub.** "Sign Glove," Rushil Saraswat (user-supplied link). Separate project from [12], not used as selected architecture evidence.
 14. **ITead Studio.** HC-05 Bluetooth to Serial Port Module datasheet, 18 June 2010 (copy hosted by the MIT App Inventor community). Module-level SPP description and AT commands; does not identify a specific carrier board.
 15. **HC-03/05 Embedded Bluetooth Serial Communication Module**, AT command set, last revised April 2011 (hosted copy). AT command syntax, including the UART setting; confirm against the exact module.
+
+---
+
+## Appendix A: Planned user guide
+
+**Planned use.** Nothing has been built or tested yet. This appendix describes how the finished glove and app are meant to be used.
+
+TalkGlove will be a one-hand glove that recognizes about 15 selected American Sign Language (ASL) signs and gestures and shows each one as a word on an Android phone, with optional spoken output. It is meant for short, simple exchanges between a signer and a hearing person who does not sign. It is not a full ASL translator: it reads one hand only, will not read facial expressions, two-handed signs, full fingerspelled words or sentence grammar, and understands only the signs in the list (Figure U4).
+
+**What the user will need:** the glove, with five bend sensors and an electronics box on the back of the hand or wrist (final mounting to be fixed during assembly); a USB power bank, giving about 21 hours calculated at a 150 mA design allowance (not measured; power-bank auto-shutoff at low load still to be verified); and an Android phone with Bluetooth and the TalkGlove app.
+
+![Figure U1. What the user will wear and hold](./design-figures/figU1-what-user-wears.jpg)
+
+*Figure U1. What the user will wear and hold. Simplified illustration, not to scale.*
+
+### A session, step by step
+
+![Figure U2. Planned session](./design-figures/figU2-session-steps.jpg)
+
+*Figure U2. Planned session, from charging the power bank to reading and hearing the word.*
+
+Before the first session, the user pairs the glove in the phone's Bluetooth settings, where it appears as HC-05 (or TalkGlove once renamed via `AT+NAME`); after that, the app connects from its device list. Calibration is repeated every session because readings change with hand size, how the glove sits and temperature. Both times are targets to be set during testing: about 30 seconds for calibration and about half a second of holding per sign.
+
+### What the app will show
+
+![Figure U3. Simplified end-user concept](./design-figures/figU3-app-screens.jpg)
+
+*Figure U3. Simplified end-user concept: a recognized word (left) and an UNKNOWN result (right). The final app layout may differ.*
+
+### Planned signs (version 1)
+
+![Figure U4. Planned version 1 signs](./design-figures/figU4-planned-signs.jpg)
+
+*Figure U4. Planned version 1 signs with expected finger positions. Provisional and not measured.*
+
+### Tips, care and troubleshooting
+
+> **Tips.** Sign slowly, hold each sign steady and pause briefly between signs. If the glove shifts during use, straighten it and recalibrate. Keep the phone within a few meters.
+
+> **Care and safety.** Power the glove only from a USB power bank, never a loose or bare battery. Do not fold or crease the bend sensors, and do not bend them where the wires attach. Keep the glove dry and take it off before washing hands. If the electronics box feels warm, unplug the power bank and stop using the glove.
+
+| Problem | What to do |
+| :--- | :--- |
+| TalkGlove does not appear in the app's list | Check the USB cable and power bank, then pair HC-05 (or TalkGlove once renamed via `AT+NAME`) in the phone's Bluetooth settings. |
+| The app says Disconnected | Check the power bank, move the phone closer and reconnect in the app. |
+| UNKNOWN appears often | Recalibrate, then sign more slowly and hold each sign steady. |
+| Wrong word appears | Straighten the glove and recalibrate. Note the confused pair of signs for the team. |
+| No speech | Turn on speech in the app and raise the phone's media volume. |
 
 ---
 
