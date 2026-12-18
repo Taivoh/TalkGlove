@@ -19,8 +19,10 @@
 //   openscad -D 'show="exploded"' -o exploded.png --imgsize=1600,1200 TalkGlove_Prototype.scad
 
 show = "assembled";
-print_scale = 0.6;   // print mode only: 0.6 gives ~203 x 83 x 28 mm (fits a 220 mm bed)
+print_scale = 0.55;  // print mode only: 0.55 gives ~210 x 76 x 28 mm (fits a 220 mm bed)
 $fn = 36;
+// The wrist box is the real printable enclosure from wrist-box/wrist_box.scad
+use <wrist-box/wrist_box.scad>
 pr = show == "print";
 
 // ---------- colours ----------
@@ -58,11 +60,13 @@ pod_w = 23; pod_l = 31; pod_h = 7; pod_r = 4;
 pod_y = 50;                                    // centre along the hand
 pod_z = pr ? 8.5 : 9.5;                        // base height on the glove
 // wrist box on top of the forearm, just behind the wrist crease
-wb_w = 66; wb_l = 50; wb_h = 15; wb_r = 6;
-wb_y = -24;
+// sizes match wrist-box/wrist_box.scad (its long side runs along the forearm)
+wb_w = 60.4; wb_l = 88.4; wb_h = 24;   // across, along, base height (lid adds 2.5)
+wb_y = -43.2;
 wb_z = pr ? 19.5 : 21;
 wb_front = wb_y + wb_l/2;
-bank_y = -100;
+bank_y = -140;
+arm_l = 170;                                   // forearm stub length
 lead_z = pr ? 10.5 : 11;
 // print mode thickens anything too thin for a 0.4 mm nozzle at print_scale
 strip_t  = pr ? 1.5 : 0.6;
@@ -104,7 +108,7 @@ module thumb() {
 module cuff() {
     // knit cuff and forearm stub
     translate([0, 4, 0]) rotate([90, 0, 0]) scale([1, 0.62, 1]) cylinder(r = 34, h = 34);
-    translate([0, -30, 0]) rotate([90, 0, 0]) scale([1, 0.66, 1]) cylinder(r1 = 33, r2 = 36, h = 125);
+    translate([0, -30, 0]) rotate([90, 0, 0]) scale([1, 0.66, 1]) cylinder(r1 = 33, r2 = 36, h = arm_l);
 }
 module glove() {
     color(c_glove) { palm(); for (f = fingers) finger(f); thumb(); }
@@ -142,10 +146,10 @@ module sensors() {
 // leads from each sensor's tab end, past the IMU pod, over the cuff into the
 // wrist box. Built before mirroring (thumb on +X here).
 module path(pts, r) { for (i = [0 : len(pts) - 2]) capsule(pts[i], pts[i + 1], r); }
-function into_box(x, z0) = [[x, 7, z0], [x, 4.6, 21.5], [x, wb_front + 0.8, wb_z + wall + 2.5]];
+function into_box(x, z0) = [[x, 7, z0], [x, 4.6, 21.5], [x, wb_front + 0.8, wb_z + 18]];   // into the box's lead notch
 module leads() {
     lane  = [24, 19, -19, -24];      // where each finger lead passes the pod
-    front = [10, 6, -6, -10];        // where it enters the wrist box
+    front = [8, 4, -4, -8];          // where it enters the wrist box
     for (i = [0 : 3]) {
         f = fingers[i]; k = knuckle(f); t = tip(f);
         e = top_of(k + (t - k) * -0.2, fing_r);
@@ -153,7 +157,7 @@ module leads() {
                                          into_box(front[i], lead_z)), lead_r);
     }
     r = thumb_root(); t = thumb_tip(); e = top_of(r + (t - r) * 0.2, 11 - 0.2 * 1.8);
-    color(wire_cols[4]) path(concat([e], into_box(14, lead_z)), lead_r);
+    color(wire_cols[4]) path(concat([e], into_box(12, lead_z)), lead_r);
 }
 // 4-wire I2C + power cable from the pod to the wrist box (VIN, GND, SDA, SCL)
 module imu_cable() {
@@ -209,13 +213,13 @@ module shell(w, l, h, r, depth) {
         translate([0, 0, wall]) rbox(w - 2*wall, l - 2*wall, h, r - wall);
     }
 }
-module lid(w, l, r) { color(c_lid) rbox(w, l, lid_t, r); }
+module cap(w, l, r) { color(c_lid) rbox(w, l, lid_t, r); }
 
 module imu_pod() {
     shell(pod_w, pod_l, pod_h, pod_r, pod_z);
     if (!pr) translate([-17.8/2, -25.6/2, wall]) mpu6050();
     if (show != "electronics") translate([0, 0, pod_h + lift]) {
-        lid(pod_w, pod_l, pod_r);
+        cap(pod_w, pod_l, pod_r);
         // axis marks on the lid: X toward the fingertips
         color([0.9, 0.9, 0.9]) translate([0, 0, lid_t]) linear_extrude(emboss) {
             translate([-1, -6]) square([2, 12]);
@@ -226,41 +230,21 @@ module imu_pod() {
 }
 
 module wrist_box() {
-    difference() {
-        shell(wb_w, wb_l, wb_h, wb_r, wb_z);
-        if (!pr) {
-            color(c_box) translate([-22 - 5, -wb_l/2 - 1, wall + 3]) cube([10, 6, 7]);            // USB Mini-B port, faces the power bank
-            color(c_box) translate([-17, wb_l/2 - 3, wall + 1]) cube([34, 6, 5]);                // lead and IMU-cable grommet
+    rotate([0, 0, 90]) {     // the enclosure file's +X (hand end) becomes +Y here
+        if (pr) {
+            color(c_box) { hull() base(); translate([-wb_l/2, -wb_w/2, -wb_z - 5]) cube([wb_l, wb_w, wb_z + 5]); }
+            color(c_lid) translate([0, 0, wb_h]) lid();
+        } else {
+            color(c_box) base();
+            boards();
+            if (show != "electronics") color(c_lid) translate([0, 0, wb_h + lift]) lid();
         }
-    }
-    if (!pr) color(c_strap) translate([-17, wb_l/2 - 1.5, wall + 1]) cube([34, 2, 5]);
-    // strap lugs
-    color(c_box) for (sx = [-1, 1]) translate([sx * (wb_w/2 + 2.5), 0, 0]) difference() {
-        translate([-3, -14, pr ? -wb_z - 5 : -2]) cube([6, 28, pr ? wb_z + 11 : 8]);
-        translate([-1.2, -12, -wb_z - 6]) cube([2.4, 24, wb_z + 13]);
-    }
-    if (!pr) {
-        translate([-wb_w/2 + wall + 1.5, -wb_l/2 + wall + 0.3, wall + 1]) nano();         // USB toward the power bank
-        translate([-10, -wb_l/2 + wall + 6, wall + 0.5]) perfboard();
-        translate([wb_w/2 - wall - 18, -wb_l/2 + wall + 6, wall]) hc05();
-        color(c_cable) for (i = [0 : 3]) capsule([-wb_w/2 + 21, -8 + i * 4, wall + 5], [-8, -12 + i * 4, wall + 3], 0.5);
-        color(c_cable) for (i = [0 : 3]) capsule([9, -12 + i * 3, wall + 3], [wb_w/2 - 18, -14 + i * 4, wall + 3], 0.5);
-    }
-    if (show != "electronics") translate([0, 0, wb_h + lift]) difference() {
-        union() {
-            lid(wb_w, wb_l, wb_r);
-            color([0.9, 0.9, 0.9]) translate([-4, 4, lid_t]) linear_extrude(emboss)
-                text("TalkGlove", size = 7, halign = "center", valign = "center", font = "Liberation Sans:style=Bold");
-            color(c_stitch) translate([-4, -9, lid_t]) linear_extrude(emboss)
-                text("CE490A", size = pr ? 5.5 : 4.5, halign = "center", valign = "center", font = "Liberation Sans");
-        }
-        translate([wb_w/2 - 8, -wb_l/2 + 12, -1]) cylinder(r = 1.6, h = 5);         // HC-05 LED window
     }
 }
 module wrist_strap() {
     lug_x = wb_w/2 + 2.5;
     color(c_strap) translate([0, wb_y, 0]) {
-        for (sx = [-1, 1]) translate([sx * lug_x - 1, -11, 0]) cube([2, 22, wb_z + 6]);
+        for (sx = [-1, 1]) translate([sx * lug_x - 1, -11, 0]) cube([2, 22, wb_z + 9]);
         rotate([90, 0, 0]) scale([1, 0.62, 1]) difference() {
             cylinder(r = lug_x + 1, h = 22, center = true, $fn = 96);
             cylinder(r = lug_x - 1, h = 24, center = true, $fn = 96);
@@ -276,14 +260,17 @@ module power_bank() {
         color([0.2, 0.7, 0.9]) for (i = [0 : 3]) translate([-6 + i * 4, -36, 21]) cylinder(r = 1, h = 0.4);
     }
     for (y = [bank_y - 30, bank_y + 30]) color(c_strap) translate([0, y, 0]) rotate([90, 0, 0])
-        if (pr) let(rf = 33 + (-30 - y) / 125 * 3) scale([1, 0.66, 1])
+        if (pr) let(rf = 33 + (-30 - y) / arm_l * 3) scale([1, 0.66, 1])
             difference() { cylinder(r = rf + 2, h = 22, center = true, $fn = 96); cylinder(r = rf - 1, h = 24, center = true, $fn = 96); }
         else scale([1, 0.7, 1])
             difference() { cylinder(r = 40, h = 22, center = true, $fn = 96); cylinder(r = 38, h = 24, center = true, $fn = 96); }
     // short USB-A to Mini-B cable from the bank's front end to the wrist box
-    port = [-22, wb_y - wb_l/2 - 1, wb_z + wall + 6.5];
-    color(c_cable) path([[-8, bank_y + 46 + 1, (pr ? 22 : 24) + 9], [-18, bank_y + 49, port[2]], port], pr ? 2.5 : 1.8);
-    if (!pr) color(c_metal) translate(port + [-4, -3, -3]) cube([8, 5, 6]);
+    // (display only: in the print model it would hang in the air)
+    port = [wb_w/2 + 1, wb_y - 27, wb_z + 16.6];
+    if (!pr) {
+        color(c_cable) path([[12, bank_y + 47, 24 + 12], [wb_w/2 + 6, bank_y + 56, port[2]], port + [5, 0, 0]], 1.8);
+        color(c_metal) translate(port + [0, -4, -3]) cube([6, 8, 6]);
+    }
 }
 
 // ---------- scene ----------
@@ -297,7 +284,7 @@ module scene() {
 }
 if (show == "electronics") {
     translate([0, 0, 0]) wrist_box();
-    translate([0, 48, 0]) imu_pod();
+    translate([0, 72, 0]) imu_pod();
 } else if (pr) {
     // one solid, flat base at z = 0, cut 3 mm below the hand's centre plane
     cut = -3;

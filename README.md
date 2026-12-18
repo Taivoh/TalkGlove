@@ -14,6 +14,7 @@ Test Now Online - https://appetize.io/app/b_bpo2ddp6eusyr7periagk7q7hi
 - **[Android App Source Code (android/demo-v2/)](android/demo-v2/)** — Kotlin + Jetpack Compose project (`:tg1` protocol, `:classifier` recognizer, `:app` UI). Open `android/demo-v2` in Android Studio; see its [README](android/demo-v2/README.md).
 - **[Browser Preview (simulation/web-preview/index.html)](simulation/web-preview/index.html)** — The same app screens in a browser, driven by a simulated glove. Download the file and open it in any browser.
 - **[3D Display Model (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D in your browser. Shows the recommended wearable layout: 5 flex sensors in sleeves on the back of the fingers, MPU6050 in a small pod on the back of the hand, wrist box (Nano, HC-05, divider board) on the forearm, power bank further up the forearm. A printable one-piece desk version is included; see [hardware/3d-model/README.md](hardware/3d-model/README.md) for renders.
+- **[Printable Wrist Box (hardware/3d-model/wrist-box/)](hardware/3d-model/wrist-box/)** — Base and lid STLs for the forearm electronics box (Nano, HC-05, divider board), about 88 × 60 × 27 mm.
 
 ## 📱 App Screenshots
 
