@@ -1,11 +1,12 @@
 # TalkGlove 3D display model
 
-This model is for **looking at and presenting only**. It is not a printable or fitted part; the real glove is built from an off-the-shelf glove and the real modules. Dimensions of the modules are approximate.
+This model is for **looking at and presenting**. It is not a wearable or fitted part; the real glove is built from an off-the-shelf glove and the real modules. Dimensions of the modules are approximate. A separate one-piece desk version is ready to 3D print (below).
 
 | File | What it is |
 | :--- | :--- |
 | `TalkGlove_Prototype.stl` | Whole scene as one mesh. GitHub shows it in an interactive 3D viewer. |
 | `TalkGlove_Prototype.scad` | OpenSCAD source (colours, three views). |
+| `TalkGlove_Print_60pct.stl` | Printable desk model: one solid at 60 % scale. |
 | `renders/*.png` | Coloured still renders. |
 
 ![Assembled](renders/assembled.png)
@@ -25,6 +26,17 @@ This model is for **looking at and presenting only**. It is not a printable or f
 ![Box contents](renders/electronics.png)
 ![Top view](renders/top_view.png)
 
+## Printing the desk model
+
+![Printable desk model](renders/print_model.png)
+
+`TalkGlove_Print_60pct.stl` is one closed solid, 194 × 83 × 28 mm, with a flat base, so it fits a 220 mm bed. The flex sensors, sleeves, leads and lid lettering are thickened to print with a 0.4 mm nozzle, and the box is solid (no electronics inside).
+
+- Print it flat as exported, base down. No supports are needed apart from, optionally, under the thumb lead.
+- 0.2 mm layers, 3 walls, 15 % infill: about 113 cm³ of solid volume, roughly 45 g of PLA at that infill.
+- For a multi-colour look, pause at the height of the sensor strips and change filament, or paint the strips, box and power bank after printing.
+- Another size: change `print_scale` and run `openscad -D 'show="print"' -D print_scale=0.75 -o print.stl TalkGlove_Prototype.scad`. At 1.0 the model is about 323 mm long.
+
 ## Regenerating
 
 OpenSCAD 2021.01 or later:
@@ -35,4 +47,4 @@ openscad -D 'show="exploded"' --imgsize=1600,1200 --colorscheme=Tomorrow --proje
   --camera=-120,-160,210,0,45,20 -o renders/exploded_box.png TalkGlove_Prototype.scad
 ```
 
-`show` can be `assembled`, `exploded` or `electronics`.
+`show` can be `assembled`, `exploded`, `electronics` or `print`.
