@@ -1,10 +1,24 @@
-﻿#include <Wire.h>
+#include <Wire.h>
+#include <SoftwareSerial.h>
+
+// Output link. 1 = HC-05 on D2/D3 at 38,400 baud (normal glove use).
+//              0 = USB Serial at 115,200 baud (bench tests with tools/check_stream.py).
+#define TG1_OUT_BT 1
 
 const uint8_t  FLEX_PINS[5] = {A0, A1, A2, A3, A6};  // thumb, index, middle, ring, little
 const uint32_t PERIOD_MS    = 50;                    // 20 lines per second (20 Hz)
 const uint8_t  MPU_ADDR     = 0x68;
 
-Print &out = Serial;          // Stage 5: switch to SoftwareSerial bt(2, 3) at 38400 baud
+const uint32_t BT_BAUD      = 38400;
+const uint32_t USB_BAUD     = 115200;
+const uint32_t MPU_RETRY_MS = 1000;     // retry a missing or failed MPU6050 once per second
+
+#if TG1_OUT_BT
+SoftwareSerial bt(2, 3);      // RX = D2 (from HC-05 TXD), TX = D3 (to HC-05 RXD via 1k/2k divider)
+Print &out = bt;
+#else
+Print &out = Serial;
+#endif
 
 void mpuWrite(uint8_t reg, uint8_t val) {
   Wire.beginTransmission(MPU_ADDR);
@@ -46,13 +60,19 @@ bool mpuRead(int32_t v[6]) {   // ax ay az (mg), gx gy gz (mdps)
 }
 
 bool     mpuOk    = false;
+uint32_t mpuRetry = 0;
 uint32_t seq      = 0;
 uint32_t nextTick = 0;
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(USB_BAUD);
+#if TG1_OUT_BT
+  bt.begin(BT_BAUD);
+#endif
   Wire.begin();
+  Wire.setWireTimeout(3000, true);   // a stuck I2C bus must not freeze the 20 Hz loop
   mpuOk = mpuInit();
+  mpuRetry = millis() + MPU_RETRY_MS;
   nextTick = millis();
 }
 
@@ -60,6 +80,7 @@ void loop() {
   uint32_t now = millis();
   if ((int32_t)(now - nextTick) < 0) return;
   nextTick += PERIOD_MS;
+  if ((int32_t)(now - nextTick) >= 0) nextTick = now + PERIOD_MS;   // fell behind: resync instead of bursting
 
   int flex[5];
   for (uint8_t i = 0; i < 5; i++) {
@@ -68,7 +89,15 @@ void loop() {
   }
 
   int32_t imu[6] = {0, 0, 0, 0, 0, 0};
-  if (mpuOk) mpuRead(imu);
+  if (!mpuOk && (int32_t)(now - mpuRetry) >= 0) {
+    mpuOk = mpuInit();
+    mpuRetry = now + MPU_RETRY_MS;
+  }
+  if (mpuOk && !mpuRead(imu)) {
+    mpuOk = false;               // IMU fields read 0 until a retry succeeds
+    mpuRetry = now + MPU_RETRY_MS;
+    for (uint8_t k = 0; k < 6; k++) imu[k] = 0;
+  }
 
   out.print(F("TG1,"));
   out.print(seq++);
