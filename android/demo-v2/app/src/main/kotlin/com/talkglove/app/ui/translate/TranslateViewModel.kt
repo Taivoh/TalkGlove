@@ -19,6 +19,7 @@ import com.talkglove.classifier.Recognizer
 import com.talkglove.classifier.SentenceHistory
 import com.talkglove.classifier.Sign
 import com.talkglove.classifier.Transcript
+import com.talkglove.tg1.Tg1Frame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,6 +38,8 @@ enum class SpeakMode(val label: String) {
 
 data class TranslateUiState(
     val recognition: Recognition? = null,
+    /** The latest frame, for the 3D hand's tilt. */
+    val frame: Tg1Frame? = null,
     /** Signs in the sentence being built. */
     val transcript: List<Sign> = emptyList(),
     /** Finished sentences, newest first. */
@@ -80,13 +83,13 @@ class TranslateViewModel(
                 }
             }
             launch { speaker.ready.collect { r -> _state.update { it.copy(ttsReady = r) } } }
-            repository.frames.collect { frame -> onRecognition(recognizer.onFrame(frame)) }
+            repository.frames.collect { frame -> onRecognition(recognizer.onFrame(frame), frame) }
         }
     }
 
-    private fun onRecognition(r: Recognition) {
+    private fun onRecognition(r: Recognition, frame: Tg1Frame) {
         val sign = r.committed
-        _state.update { it.copy(recognition = r) }
+        _state.update { it.copy(recognition = r, frame = frame) }
         when (sign) {
             null -> return
             // The CLEAR gesture throws the sentence away; it is not kept in the history.

@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.talkglove.app.data.ConnectionState
 import com.talkglove.app.data.GloveState
-import com.talkglove.app.ui.common.BendBars
+import com.talkglove.app.ui.common.Hand3D
 import com.talkglove.app.ui.common.SimulatorPosePicker
 import com.talkglove.app.ui.monitor.MonitorViewModel
 import com.talkglove.classifier.Motion
@@ -142,8 +142,8 @@ private fun CurrentSign(ui: TranslateUiState) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(12.dp))
-            BendBars(r?.bend)
+            Spacer(Modifier.height(8.dp))
+            Hand3D(r?.bend, ui.frame)
         }
     }
 }
