@@ -1,6 +1,7 @@
 package com.talkglove.app
 
 import android.app.Application
+import com.talkglove.app.data.CalibrationStore
 import com.talkglove.app.data.GloveRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,4 +12,6 @@ class TalkGloveApplication : Application() {
     val repository: GloveRepository by lazy {
         GloveRepository(CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }
+
+    val calibrationStore: CalibrationStore by lazy { CalibrationStore(this) }
 }

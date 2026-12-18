@@ -13,9 +13,12 @@ import kotlinx.coroutines.flow.StateFlow
 
 class MonitorViewModel(private val repository: GloveRepository) : ViewModel() {
     val state: StateFlow<GloveState> = repository.state
+    val simulatorPoses = repository.simulatorPoses
 
     fun connect(kind: SourceKind) = repository.connect(kind)
     fun disconnect() = repository.disconnect()
+
+    fun setSimulatorPose(id: String?) = repository.setSimulatorPose(id)
 
     fun startDropTest() = repository.startDropTest()
     fun stopDropTest() = repository.stopDropTest()

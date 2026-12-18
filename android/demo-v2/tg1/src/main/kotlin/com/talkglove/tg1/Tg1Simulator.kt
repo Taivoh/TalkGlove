@@ -13,11 +13,30 @@ data class SimulatorConfig(
     val badLineRate: Double = 0.0,
 )
 
-enum class SimMotion { NONE, WAVE, NOD }
+enum class SimMotion {
+    NONE,
+    /** Side-to-side wrist rotation (gyro z), as in CLEAR. */
+    WAVE,
+    /** Wrist nod (gyro x), as in YES. */
+    NOD,
+    /** Hand moving outward (mostly linear acceleration), as in HELLO. */
+    PUSH,
+}
 
-/** A hand shape as bend fractions (0 = flat, 1 = full fist) for thumb..little, plus a motion. */
-data class SimPose(val name: String, val bend: List<Double>, val motion: SimMotion = SimMotion.NONE) {
+/**
+ * A hand shape as bend fractions (0 = flat, 1 = full fist) for thumb..little, plus a motion.
+ * [id] matches the classifier's sign names, so tests can check every sign against the simulator.
+ */
+data class SimPose(val id: String, val name: String, val bend: List<Double>, val motion: SimMotion = SimMotion.NONE) {
     init { require(bend.size == 5) }
+
+    companion object {
+        /** Builds a pose from an S/H/B code (straight, half, bent) in thumb..little order. */
+        fun fromCode(id: String, name: String, code: String, motion: SimMotion = SimMotion.NONE): SimPose {
+            require(code.length == 5)
+            return SimPose(id, name, code.map { when (it) { 'S' -> 0.0; 'H' -> 0.5; 'B' -> 1.0; else -> error("bad code $code") } }, motion)
+        }
+    }
 }
 
 /**
@@ -35,10 +54,15 @@ class Tg1Simulator(
     private val transitionMs: Long = 500,
 ) {
     private val random = Random(seed)
+
+    /** When set, the simulator holds this pose instead of cycling through [poses]. */
+    var fixedPose: SimPose? = null
     private var sequence = 0L
     private var uptimeMs = 0L
 
-    val currentPose: SimPose get() = poses[poseIndexAt(uptimeMs)]
+    val currentPose: SimPose get() = fixedPose ?: poses[poseIndexAt(uptimeMs)]
+
+    val availablePoses: List<SimPose> get() = poses
 
     /** Advances one 50 ms tick. Returns the line without CR+LF, or null if this frame was "dropped". */
     fun nextLine(): String? {
@@ -59,10 +83,11 @@ class Tg1Simulator(
     private fun frameAt(seq: Long, t: Long): Tg1Frame {
         val slot = holdMs + transitionMs
         val i = poseIndexAt(t)
-        val from = poses[i]
-        val to = poses[(i + 1) % poses.size]
+        val fixed = fixedPose
+        val from = fixed ?: poses[i]
+        val to = fixed ?: poses[(i + 1) % poses.size]
         val intoSlot = t % slot
-        val blend = if (intoSlot < holdMs) 0.0 else (intoSlot - holdMs).toDouble() / transitionMs
+        val blend = if (fixed != null || intoSlot < holdMs) 0.0 else (intoSlot - holdMs).toDouble() / transitionMs
 
         val flex = IntArray(5) { f ->
             val bend = from.bend[f] + (to.bend[f] - from.bend[f]) * blend
@@ -77,6 +102,7 @@ class Tg1Simulator(
         when (from.motion) {
             SimMotion.WAVE -> { gz += 150_000 * sin(phase); ax += 250 * sin(phase) }
             SimMotion.NOD -> { gx += 120_000 * sin(phase); az += 200 * sin(phase) }
+            SimMotion.PUSH -> { ay += 300 * sin(phase); gx += 20_000 * sin(phase) }
             SimMotion.NONE -> Unit
         }
 
@@ -100,14 +126,24 @@ class Tg1Simulator(
         val FLAT_COUNTS = intArrayOf(301, 288, 296, 284, 291)
         val FIST_COUNTS = intArrayOf(132, 96, 104, 110, 121)
 
+        /** Open hand first and fist second (tests rely on that), then every sign in the vocabulary. */
         val DEFAULT_POSES = listOf(
-            SimPose("Open hand", listOf(0.0, 0.0, 0.0, 0.0, 0.0)),
-            SimPose("Fist", listOf(0.6, 1.0, 1.0, 1.0, 1.0)),
-            SimPose("Point", listOf(0.7, 0.0, 1.0, 1.0, 1.0)),
-            SimPose("Two fingers", listOf(0.7, 0.0, 0.0, 1.0, 1.0)),
-            SimPose("Thumb + index + little", listOf(0.0, 0.0, 1.0, 1.0, 0.0)),
-            SimPose("Open hand, waving", listOf(0.0, 0.0, 0.0, 0.0, 0.0), SimMotion.WAVE),
-            SimPose("Fist, nodding", listOf(0.6, 1.0, 1.0, 1.0, 1.0), SimMotion.NOD),
+            SimPose.fromCode("FIVE", "5 (open hand)", "SSSSS"),
+            SimPose.fromCode("FIST", "Fist", "BBBBB"),
+            SimPose.fromCode("I", "I", "BBBBS"),
+            SimPose.fromCode("L", "L", "SSBBB"),
+            SimPose.fromCode("W", "W", "BSSSB"),
+            SimPose.fromCode("Y", "Y", "SBBBS"),
+            SimPose.fromCode("I_LOVE_YOU", "I love you", "SSBBS"),
+            SimPose.fromCode("V", "V", "BSSBB"),
+            SimPose.fromCode("A", "A", "SBBBB"),
+            SimPose.fromCode("C", "C", "HHHHH"),
+            SimPose.fromCode("D", "D", "HSBBB"),
+            SimPose.fromCode("F", "F", "HHSSS"),
+            SimPose.fromCode("B", "B", "BSSSS"),
+            SimPose.fromCode("YES", "YES (fist + nod)", "BBBBB", SimMotion.NOD),
+            SimPose.fromCode("HELLO", "HELLO (flat hand moving outward)", "BSSSS", SimMotion.PUSH),
+            SimPose.fromCode("CLEAR", "CLEAR (open hand side-to-side)", "SSSSS", SimMotion.WAVE),
         )
     }
 }
