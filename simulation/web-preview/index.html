@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TalkGlove app preview</title>
-<meta name="claude:search" content="A browser preview of the TalkGlove Android app for an ASL sign language glove. Pick a hand sign on the simulated glove and watch the app recognize it, build a sentence, speak it, explain its reading, and show live sensor data. Looks like a phone screen beside a glove control panel; a web demo or emulator of a mobile app.">
+<meta name="claude:search" content="A browser preview of the TalkGlove Android app for an ASL sign language glove. Pick a hand sign on the simulated glove and watch the app recognize it on a 3D hand, build a sentence, speak it, explain its reading, show live sensor data and replay the session on a timeline. Looks like a phone screen beside a glove control panel; a web demo or emulator of a mobile app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -27,8 +27,8 @@ main{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;p
 .chip{border:1px solid var(--line);background:none;color:inherit;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;min-height:34px}
 .chip.on{background:var(--pric);border-color:var(--pri)}
 .body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
-nav button{background:none;border:0;color:var(--soft);font:inherit;font-size:13px;font-weight:600;padding:12px 0;min-height:48px;cursor:pointer}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line)}
+nav button{background:none;border:0;color:var(--soft);font:inherit;font-size:12px;font-weight:600;padding:12px 0;min-height:48px;cursor:pointer}
 nav button.on{color:var(--pri);box-shadow:inset 0 3px 0 var(--pri)}
 .card{background:var(--card);border-radius:14px;padding:14px}
 .big{font:700 64px/1 "Inter Tight",sans-serif;text-align:center;color:var(--pri);min-height:64px}
@@ -85,7 +85,7 @@ canvas{width:100%;height:110px;display:block}
 <body>
 <header>
 <h1>TalkGlove app preview</h1>
-<p>The demo-v2 app's screens in your browser, driven by a simulated glove. Pick a sign on the right and the app recognizes it with the same rules as the Kotlin recognizer, shows it on a live 3D hand, and builds a sentence. It's a preview, not the Android build: the real app also has Bluetooth, speech-to-text and the Review timeline.</p>
+<p>The demo-v2 app's screens in your browser, driven by a simulated glove. Pick a sign on the right and the app recognizes it with the same rules as the Kotlin recognizer, shows it on a live 3D hand, and builds a sentence. It's a preview, not the Android build: the real app also has Bluetooth, speech-to-text, CSV export and opening recordings in Review.</p>
 </header>
 <main>
 <div class="phone"><div class="screen">
@@ -202,7 +202,30 @@ function motionOf(h){
   return {m,g,a};
 }
 function makeRecognizer(){
-  const hist=[]; let cand=null,count=0,stable=null,last=null,need=6;
+  const hist=[], sess=[];
+function loadTimeline(){
+  if(!sess.length)return;
+  const rec=makeRecognizer(), frames=sess.slice(), c=cal();
+  const recs=frames.map(f=>rec(f,c));
+  S.tl={frames,recs,commits:recs.map((r,i)=>r.committed?[i,r.committed]:null).filter(Boolean)}; S.cur=Math.max(0,frames.length-200); S.playing=false;
+}
+function drawTimeline(){
+  const T=S.tl; if(!T||S.tab!="review")return;
+  const i=S.cur, r=T.recs[i], H=100, from=Math.max(0,i-H), to=Math.min(T.frames.length-1,i+H);
+  const cols=["#e53935","#fb8c00","#43a047","#1e88e5","#8e24aa"];
+  const plot=(id,series,colors,labels)=>{const cv=document.getElementById(id);if(!cv)return;const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;if(cv.width!=Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);const px=k=>(k-i+H)/(2*H)*w;
+    for(let s=0;s<colors.length;s++){x.strokeStyle=colors[s];x.lineWidth=2;x.beginPath();for(let k=from;k<=to;k++){const y=h*(1-Math.max(0,Math.min(1,series(k)[s])));k==from?x.moveTo(px(k),y):x.lineTo(px(k),y)}x.stroke()}
+    x.strokeStyle=getComputedStyle(cv).color;x.lineWidth=1;x.beginPath();x.moveTo(w/2,0);x.lineTo(w/2,h);x.stroke();
+    if(labels)T.commits.filter(([k])=>k>=from&&k<=to).forEach(([k,sg])=>{x.fillStyle=getComputedStyle(cv).color;x.font="600 12px Inter,sans-serif";x.fillText(tokLab(sg),px(k)+2,12)})};
+  plot('tlFlex',k=>T.recs[k].bend,cols,true);
+  plot('tlGyro',k=>T.frames[k].g.map(v=>.5+v/500000),[cols[0],cols[2],cols[3]]);
+  const R=document.getElementById('tlR'); if(R&&+R.value!==i)R.value=i;
+  const near=T.commits.filter(([k])=>Math.abs(k-i)<=H);
+  document.getElementById('tlNear').textContent=near.length?"Accepted: "+near.map(([k,sg])=>`${tokLab(sg)} @${(k/20).toFixed(1)}s`).join("  "):"No signs accepted here";
+  document.getElementById('tlTime').textContent=`${(i/20).toFixed(2)} s · frame ${i+1} of ${T.frames.length}`;
+  document.getElementById('tlInfo').innerHTML=`<p style="margin:0 0 4px;font-weight:600">Reading ${esc(r.raw?lab(r.raw):"no sign")} · holding ${esc(r.stable?lab(r.stable):"-")}</p><p class="small" style="margin:0">${esc(explain(r).h)}</p>${bendsHTML(r.bend)}`;
+} let cand=null,count=0,stable=null,last=null,need=6;
   return function(fr,cal){
     hist.push(fr); if(hist.length>CFG.win)hist.shift();
     const rec=hist.slice(-5), bend=[0,0,0,0,0];
@@ -288,7 +311,7 @@ function onCommit(sign){
 
 // ---------- Views ----------
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const TABS=[["translate","Translate"],["talk","Talk"],["monitor","Monitor"],["calibrate","Calibrate"]];
+const TABS=[["translate","Translate"],["talk","Talk"],["monitor","Monitor"],["review","Review"],["calibrate","Calibrate"]];
 const nav=document.getElementById('nav'), view=document.getElementById('view');
 function bendsHTML(b){return `<div class="bends">${FN.map((n,i)=>`<div><div class="col"><i style="height:${Math.round((b?b[i]:0)*100)}%"></i></div>${n}</div>`).join('')}</div>`}
 function liveHTML(){
@@ -336,6 +359,19 @@ const V={
   <div class="card"><b>IMU</b><table id="imu"></table></div>
   <p class="muted small">In the app this screen also has link statistics and the 10-minute drop test. TG1 frames: 14 fields, 38,400 baud, one every 50 ms.</p>`;
  },
+ review(){
+  const T=S.tl;
+  const head=`<div class="row"><button class="btn" data-a="loadTl">Load the last 10 min</button></div>`;
+  if(!T)return head+`<p class="muted">Review goes back over the last 10 minutes of the glove (here, the simulator): sensor graphs, what was read and the signs accepted at each moment. Sign a few things on Translate first, then load. In the app it also opens labelled CSVs and marks the takes it got wrong.</p>`;
+  return head+`<p style="margin:0;font-weight:600">This session: ${T.frames.length} frames, ${T.commits.length} signs</p>
+  <div class="card"><div class="muted small">Flex (bend, after calibration)</div><canvas id="tlFlex" style="height:110px"></canvas>
+   <div class="muted small">Gyro x / y / z</div><canvas id="tlGyro" style="height:70px"></canvas>
+   <p class="small" id="tlNear" style="margin:6px 0"></p>
+   <input type="range" id="tlR" min="0" max="${T.frames.length-1}" value="${S.cur}" style="width:100%;height:32px;accent-color:var(--pri)">
+   <div class="row"><button class="btn" data-a="tlPlay">${S.playing?"Pause":"Play"}</button><button class="chip" data-a="tlPrev">Previous sign</button><button class="chip" data-a="tlNext">Next sign</button></div>
+   <p class="small" id="tlTime" style="margin:6px 0 0;font-variant-numeric:tabular-nums"></p></div>
+  <div class="card" id="tlInfo"></div>`;
+ },
  calibrate(){
   const c=S.profiles[S.active], g=S.guided;
   return `${S.phase?`<div class="card"><h2>${esc(S.phase)}</h2><div class="bar" style="margin-top:10px"><i id="pbar" style="width:0%"></i></div></div>`:""}
@@ -362,8 +398,32 @@ function render(){
 function liveUpdate(){
   if(S.tab=="translate"){const l=document.getElementById('live');if(l)l.innerHTML=liveHTML();const w=document.getElementById('whyBox');if(w&&S.why)w.innerHTML=whyHTML()}
   if(S.tab=="monitor")drawMonitor();
+  if(S.tab=="review"&&S.tl){if(S.playing){S.cur++;if(S.cur>=S.tl.frames.length-1){S.playing=false;render()}}drawTimeline()}
 }
-const hist=[];
+const hist=[], sess=[];
+function loadTimeline(){
+  if(!sess.length)return;
+  const rec=makeRecognizer(), frames=sess.slice(), c=cal();
+  const recs=frames.map(f=>rec(f,c));
+  S.tl={frames,recs,commits:recs.map((r,i)=>r.committed?[i,r.committed]:null).filter(Boolean)}; S.cur=Math.max(0,frames.length-200); S.playing=false;
+}
+function drawTimeline(){
+  const T=S.tl; if(!T||S.tab!="review")return;
+  const i=S.cur, r=T.recs[i], H=100, from=Math.max(0,i-H), to=Math.min(T.frames.length-1,i+H);
+  const cols=["#e53935","#fb8c00","#43a047","#1e88e5","#8e24aa"];
+  const plot=(id,series,colors,labels)=>{const cv=document.getElementById(id);if(!cv)return;const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;if(cv.width!=Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);const px=k=>(k-i+H)/(2*H)*w;
+    for(let s=0;s<colors.length;s++){x.strokeStyle=colors[s];x.lineWidth=2;x.beginPath();for(let k=from;k<=to;k++){const y=h*(1-Math.max(0,Math.min(1,series(k)[s])));k==from?x.moveTo(px(k),y):x.lineTo(px(k),y)}x.stroke()}
+    x.strokeStyle=getComputedStyle(cv).color;x.lineWidth=1;x.beginPath();x.moveTo(w/2,0);x.lineTo(w/2,h);x.stroke();
+    if(labels)T.commits.filter(([k])=>k>=from&&k<=to).forEach(([k,sg])=>{x.fillStyle=getComputedStyle(cv).color;x.font="600 12px Inter,sans-serif";x.fillText(tokLab(sg),px(k)+2,12)})};
+  plot('tlFlex',k=>T.recs[k].bend,cols,true);
+  plot('tlGyro',k=>T.frames[k].g.map(v=>.5+v/500000),[cols[0],cols[2],cols[3]]);
+  const R=document.getElementById('tlR'); if(R&&+R.value!==i)R.value=i;
+  const near=T.commits.filter(([k])=>Math.abs(k-i)<=H);
+  document.getElementById('tlNear').textContent=near.length?"Accepted: "+near.map(([k,sg])=>`${tokLab(sg)} @${(k/20).toFixed(1)}s`).join("  "):"No signs accepted here";
+  document.getElementById('tlTime').textContent=`${(i/20).toFixed(2)} s · frame ${i+1} of ${T.frames.length}`;
+  document.getElementById('tlInfo').innerHTML=`<p style="margin:0 0 4px;font-weight:600">Reading ${esc(r.raw?lab(r.raw):"no sign")} · holding ${esc(r.stable?lab(r.stable):"-")}</p><p class="small" style="margin:0">${esc(explain(r).h)}</p>${bendsHTML(r.bend)}`;
+}
 function drawMonitor(){
   const cv=document.getElementById('plot'); if(!cv||!S.lastFr)return;
   const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1; if(cv.width!=w*dpr){cv.width=w*dpr;cv.height=h*dpr}
@@ -427,7 +487,7 @@ async function guided(){
 document.addEventListener('click',e=>{
   const t=e.target.closest('button'); if(!t)return;
   const d=t.dataset;
-  if(d.tab){S.tab=d.tab;render();return}
+  if(d.tab){S.tab=d.tab;render();drawTimeline();return}
   if(d.pose){if(!S.phase)setPose(POSES.find(p=>p.id==d.pose));return}
   if(d.speak){S.speak=d.speak;store.set("speak",S.speak);render();return}
   if(d.fin){S.autoFin=+d.fin;store.set("autoFin",S.autoFin);if(!S.autoFin)clearTimeout(finTimer);render();return}
@@ -442,10 +502,15 @@ document.addEventListener('click',e=>{
   if(a=="clearTalk"){S.talk=[];render()}
   if(a=="show"){const s=document.getElementById('show');s.textContent=display(S.transcript.length?S.transcript:S.history[0]||[]);s.style.display="flex"}
   if(a=="calib"&&!S.phase)calibrate();
+  if(a=="loadTl"){loadTimeline();render();drawTimeline()}
+  if(a=="tlPlay"&&S.tl){if(S.cur>=S.tl.frames.length-1)S.cur=0;S.playing=!S.playing;render();drawTimeline()}
+  if(a=="tlNext"&&S.tl){const n=S.tl.commits.find(([k])=>k>S.cur+1);if(n){S.cur=Math.max(0,n[0]-10);drawTimeline()}}
+  if(a=="tlPrev"&&S.tl){const n=[...S.tl.commits].reverse().find(([k])=>k<S.cur-1);if(n){S.cur=Math.max(0,n[0]-10);drawTimeline()}}
   if(a=="reset"){S.profiles[S.active]=null;store.set("profiles",S.profiles);S.calMsg="Back to the nominal calibration";render()}
   if(a=="guided"&&!S.phase)guided();
 });
 document.getElementById('show').addEventListener('click',e=>e.currentTarget.style.display="none");
+document.addEventListener('input',e=>{if(e.target.id=="tlR"){S.cur=+e.target.value;S.playing=false;drawTimeline()}});
 document.addEventListener('change',e=>{if(e.target.id=="scT"){S.scOn=e.target.checked;store.set("scOn",S.scOn)}if(e.target.id=="whyT"){S.why=e.target.checked;store.set("why",S.why);render()}if(e.target.id=="bias")glove.bias=e.target.checked});
 document.getElementById('profChip').addEventListener('click',()=>{
   const names=Object.keys(S.profiles), i=names.indexOf(S.active);
@@ -462,7 +527,7 @@ document.getElementById('demo').addEventListener('click',async()=>{
 
 // ---------- 20 Hz loop ----------
 setInterval(()=>{
-  const fr=nextFrame(); S.lastFr=fr; hist.push(fr); if(hist.length>100)hist.shift();
+  const fr=nextFrame(); S.lastFr=fr; hist.push(fr); if(hist.length>100)hist.shift(); sess.push(fr); if(sess.length>12000)sess.shift();
   const r=recognize(fr,cal()); S.r=r;
   const c=customOf(r,S.customs); S.custom=c;
   const sc=S.scOn&&!S.guided?shortcutOf(r,"A"):null;
