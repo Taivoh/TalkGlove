@@ -23,7 +23,7 @@ import com.talkglove.app.ui.calibrate.CalibrateViewModel
 
 /** Who is wearing the glove. Each person keeps their own calibration. */
 @Composable
-fun ProfileChip(actions: CalibrateViewModel, profiles: List<String>, active: String) {
+fun ProfileChip(actions: CalibrateViewModel, profiles: List<String>, active: String, onNewPerson: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Edit?>(null) }
     Box(Modifier.padding(end = 4.dp)) {
@@ -36,7 +36,7 @@ fun ProfileChip(actions: CalibrateViewModel, profiles: List<String>, active: Str
                 )
             }
             HorizontalDivider()
-            DropdownMenuItem(text = { Text("New person…") }, onClick = { open = false; editing = Edit.New })
+            DropdownMenuItem(text = { Text("New person…") }, onClick = { open = false; onNewPerson() })
             DropdownMenuItem(text = { Text("Rename $active…") }, onClick = { open = false; editing = Edit.Rename(active) })
             if (profiles.size > 1) {
                 DropdownMenuItem(text = { Text("Remove $active") }, onClick = { open = false; editing = Edit.Delete(active) })

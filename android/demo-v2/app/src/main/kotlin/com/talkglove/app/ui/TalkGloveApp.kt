@@ -45,6 +45,9 @@ import com.talkglove.app.ui.monitor.MonitorScreen
 import com.talkglove.app.ui.monitor.MonitorViewModel
 import com.talkglove.app.ui.translate.TranslateScreen
 import com.talkglove.app.ui.common.ProfileChip
+import com.talkglove.app.ui.onboarding.Onboarding
+import com.talkglove.app.ui.onboarding.OnboardingFlow
+import com.talkglove.app.ui.onboarding.Step
 import com.talkglove.app.ui.review.ReviewScreen
 import com.talkglove.app.ui.review.ReviewViewModel
 import com.talkglove.app.ui.conversation.ConversationScreen
@@ -78,8 +81,10 @@ fun TalkGloveApp() {
     val profiles by calibrate.profiles.collectAsStateWithLifecycle()
     val activeProfile by calibrate.activeProfile.collectAsStateWithLifecycle()
     var showConnect by rememberSaveable { mutableStateOf(false) }
+    // First launch, or "New person…": the sign-up and guided calibration flow takes the whole screen.
     val connectGlove = { showConnect = true }
     val context = LocalContext.current
+    var onboarding by rememberSaveable { mutableStateOf(if (Onboarding.isDone(context)) null else Step.WELCOME) }
     val replayLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) monitor.connectReplay(uri, displayName(context, uri))
     }
@@ -96,12 +101,26 @@ fun TalkGloveApp() {
         onDispose { view.keepScreenOn = false }
     }
 
+    onboarding?.let { start ->
+        Scaffold { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                OnboardingFlow(
+                    start, state, calibrateState, calibrate, profiles, translateState, monitor,
+                    onConnectGlove = connectGlove,
+                    onFinish = { Onboarding.markDone(context); onboarding = null; tab = Tab.TRANSLATE },
+                )
+            }
+        }
+        if (showConnect) ConnectGloveDialog(monitor, onDismiss = { showConnect = false })
+        return
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("TalkGlove") },
                 actions = {
-                    ProfileChip(calibrate, profiles, activeProfile)
+                    ProfileChip(calibrate, profiles, activeProfile, onNewPerson = { onboarding = Step.NAME })
                     SourceChip(
                         connection = state.connection,
                         onSimulator = monitor::connectSimulator,

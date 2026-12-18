@@ -388,14 +388,75 @@ const V={
    ${g&&g.report?`<p style="margin:10px 0 4px;font-weight:600">${esc(S.active)}: ${Math.round(g.report.acc*100)}% correct (${g.report.n} signs)</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px" class="small">${g.report.per.map(([s,ok])=>`<span style="color:${ok?'inherit':'var(--acc)'}">${esc(lab(s))} ${ok?"✓":"✗"}</span>`).join('')}</div>`:""}</div>`;
  }
 };
+// ---------- Welcome, sign-up and guided calibration (port of Onboarding.kt) ----------
+const TRY=[["FIVE","Open hand, fingers and thumb straight"],["A","Fist, thumb resting at the side"],["L","Thumb and index out in an L, the rest folded"]];
+function onbHTML(){
+  const o=S.onb, dots=["name","connect","calibrate","try"], at=dots.indexOf(o.step);
+  const bar=o.step=="welcome"||o.step=="done"?"":`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${dots.map((d,i)=>`<div class="bar" style="height:4px"><i style="width:${i<=at?100:0}%"></i></div>`).join('')}</div>`;
+  const T=(t,b)=>`<h1 style="font-size:30px">${t}</h1><p class="muted" style="margin:0">${b}</p>`;
+  let h="";
+  if(o.step=="welcome")h=`<h1 style="font-size:44px;color:var(--pri);margin-top:16px">TalkGlove</h1><p style="font-size:20px;margin:0">Sign with the glove, and the phone turns it into text and speech.</p>
+   <canvas class="onbHand" data-pose="ILY" style="height:200px;color:var(--pri)"></canvas>
+   <p style="margin:0">Setup takes about a minute: your name, the glove, a 10-second calibration so the app learns your hand, then three practice signs.</p>
+   <button class="btn" data-o="name">Get started</button>`;
+  if(o.step=="name"){const others=Object.keys(S.profiles).filter(p=>S.profiles[p]&&!o.fresh||S.profiles[p]&&p!="Me");
+   h=T("Who's signing?","Each person keeps their own calibration on this phone. No account or password.")+
+   `<form class="row" id="onbF"><input type="text" id="onbName" placeholder="Your name" autocomplete="off"><button class="btn">Continue</button></form>${o.err?`<p style="color:var(--acc);margin:0">${esc(o.err)}</p>`:""}
+   ${others.length?`<p class="small" style="margin:0;font-weight:600">Used it before? Continue as</p><div class="row">${others.map(p=>`<button class="chip" data-asp="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:""}`}
+  if(o.step=="connect")h=T("Connect the glove","Turn the glove on, then pick it from the paired devices. In this preview the simulator stands in for it.")+
+   `<div class="card" style="background:var(--pric)"><b>Connected: Simulator</b></div><button class="btn" data-o="calibrate">Continue</button>`;
+  if(o.step=="calibrate"){
+   h=T("Teach it your hand","Two poses, 2 seconds each: a flat hand, then a fist. The app learns where each of your fingers is straight and fully bent.");
+   if(S.phase)h+=`<div class="card"><h2>${esc(S.phase)}</h2><div class="bar" style="margin-top:10px"><i id="pbar" style="width:0%"></i></div></div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center" class="small"><div>Do this<canvas class="onbHand" data-pose="${/fist/i.test(S.phase)?"FIST":"FIVE"}" style="height:150px;color:var(--soft)"></canvas></div><div>Your hand<canvas class="onbHand" data-live="1" style="height:150px;color:var(--pri)"></canvas></div></div>`;
+   else if(o.cal){const ok=o.cal.issues.length==0;h+=`<div class="card" style="background:${ok?'var(--pric)':'light-dark(#fde2df,#4a1612)'}"><b>${ok?"Every finger moved well":"Some fingers barely moved"}</b>${o.cal.issues.map(x=>`<p class="small" style="margin:4px 0 0">${esc(x)}</p>`).join('')}</div>
+     <button class="btn" data-o="saveCal" ${ok?"":"disabled"}>Save and continue</button><button class="btn o" data-o="startCal">Redo</button>`}
+   else h+=`<canvas class="onbHand" data-pose="FIVE" style="height:170px;color:var(--pri)"></canvas><button class="btn" data-o="startCal">Start calibration</button>`;
+  }
+  if(o.step=="try"){
+   h=T("Try three signs","Hold each one still for a moment. A tick means the app read it. Use the glove on the right.")+
+   `<canvas class="onbHand" data-live="1" style="height:170px;color:var(--pri)"></canvas><p style="margin:0;font-weight:600" id="onbRead"></p>
+   ${TRY.map(([id,hint])=>`<div class="card" style="display:flex;gap:14px;align-items:center;${o.tried.includes(id)?'background:var(--pric)':''}"><span style="font-size:24px">${o.tried.includes(id)?"✓":"○"}</span><div style="flex:1"><b style="font-size:20px">${lab(id)}</b><br><span class="small">${hint}</span></div><button class="chip" data-mk="${id}">Make it</button></div>`).join('')}
+   <button class="btn" data-o="done">${o.tried.length==3?"Continue":"Skip"}</button>`;
+  }
+  if(o.step=="done")h=`<h1 style="font-size:36px;color:var(--pri);margin-top:16px">You're all set</h1><p style="margin:0">Signs you make build a sentence on Translate. Hold A (a fist) for 2 s to finish it, or wave an open hand side to side to clear it. Others can set up their own hand from the name button at the top.</p><button class="btn" data-o="finish">Start translating</button>`;
+  return bar+h;
+}
+function drawOnbHands(){
+  const st=getComputedStyle(document.documentElement);
+  document.querySelectorAll('.onbHand').forEach(cv=>{
+    const pz=cv.dataset.pose, b=cv.dataset.live?(S.r?S.r.bend:[0,0,0,0,0]):pz=="FIST"?[1,1,1,1,1]:pz=="ILY"?[0,0,1,1,0]:[0,0,0,0,0];
+    drawHand3D(cv,b,cv.dataset.live?S.lastFr:null,{palm:st.getPropertyValue('--pric').trim()||"#dbe9f8",edge:"rgba(0,0,0,.35)",skin:getComputedStyle(cv).color});
+  });
+  const rd=document.getElementById('onbRead');if(rd)rd.textContent=S.r&&S.r.stable?"Reading "+lab(S.r.stable):"Make a sign";
+}
+async function onbCalibrate(){
+  S.onb.cal=null; const before=S.profiles[S.active]; await calibrate();
+  const c=S.profiles[S.active], issues=[];
+  c.flat.forEach((f,i)=>{const span=f-c.fist[i];if(span<40)issues.push(`${FN[i]}: flat to fist is only ${span} counts (need 40)`)});
+  S.onb.cal={issues}; if(issues.length)S.profiles[S.active]=before; render();
+}
+
 function render(){
+  if(S.onb){nav.style.display="none";document.getElementById('profChip').textContent=S.active;view.innerHTML=onbHTML();
+    const f=document.getElementById('onbF');if(f)f.addEventListener('submit',e=>{e.preventDefault();onbName(document.getElementById('onbName').value)});drawOnbHands();return}
+  nav.style.display="";
   nav.innerHTML=TABS.map(([k,l])=>`<button class="${S.tab==k?'on':''}" data-tab="${k}">${l}</button>`).join('');
   document.getElementById('profChip').textContent=S.active;
   const st=view.scrollTop; view.innerHTML=V[S.tab](); view.scrollTop=st;
   const cf=document.getElementById('customF'); if(cf)cf.addEventListener('submit',e=>{e.preventDefault();const w=document.getElementById('cword').value.trim().slice(0,24);if(w&&!S.phase)recordCustom(w)});
   const f=document.getElementById('replyF'); if(f)f.addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('reply');if(i.value.trim()){S.talk.push({me:false,t:i.value.trim()});render();document.getElementById('reply')?.focus()}});
 }
+function onbName(raw){
+  const n=raw.trim().replace(/[^\p{L}\p{N} _-]/gu,"").slice(0,20).trim(), o=S.onb;
+  if(!n){o.err="Type a name";render();return}
+  if(Object.keys(S.profiles).some(p=>p.toLowerCase()==n.toLowerCase()&&!(o.fresh&&p=="Me"))){o.err="That name is taken. Pick it below, or use another.";render();return}
+  if(o.fresh&&Object.keys(S.profiles).length==1&&"Me" in S.profiles){delete S.profiles.Me}
+  S.profiles[n]=null;S.active=n;store.set("profiles",S.profiles);store.set("active",n);recognize=makeRecognizer();
+  o.err="";o.step="connect";render();
+}
 function liveUpdate(){
+  if(S.onb){if(S.onb.step=="try"&&S.r&&S.r.stable&&TRY.some(([id])=>id==S.r.stable)&&!S.onb.tried.includes(S.r.stable)){S.onb.tried.push(S.r.stable);render()}drawOnbHands();return}
   if(S.tab=="translate"){const l=document.getElementById('live');if(l)l.innerHTML=liveHTML();const w=document.getElementById('whyBox');if(w&&S.why)w.innerHTML=whyHTML()}
   if(S.tab=="monitor")drawMonitor();
   if(S.tab=="review"&&S.tl){if(S.playing){S.cur++;if(S.cur>=S.tl.frames.length-1){S.playing=false;render()}}drawTimeline()}
@@ -487,6 +548,15 @@ async function guided(){
 document.addEventListener('click',e=>{
   const t=e.target.closest('button'); if(!t)return;
   const d=t.dataset;
+  if(d.o){const o=S.onb;
+    if(["name","calibrate"].includes(d.o))o.step=d.o;
+    if(d.o=="startCal"&&!S.phase){onbCalibrate();return}
+    if(d.o=="saveCal"){o.step="try";setPose(POSES[0])}
+    if(d.o=="done")o.step="done";
+    if(d.o=="finish"){S.onb=null;S.transcript=[];S.history=[];S.talk=[];clearTimeout(finTimer);store.set("onbDone",true);S.tab="translate";setPose(POSES[0])}
+    render();return}
+  if(d.asp){S.active=d.asp;store.set("active",S.active);recognize=makeRecognizer();S.onb=null;store.set("onbDone",true);render();return}
+  if(d.mk){setPose(POSES.find(p=>p.id==d.mk));return}
   if(d.tab){S.tab=d.tab;render();drawTimeline();return}
   if(d.pose){if(!S.phase)setPose(POSES.find(p=>p.id==d.pose));return}
   if(d.speak){S.speak=d.speak;store.set("speak",S.speak);render();return}
@@ -513,11 +583,13 @@ document.getElementById('show').addEventListener('click',e=>e.currentTarget.styl
 document.addEventListener('input',e=>{if(e.target.id=="tlR"){S.cur=+e.target.value;S.playing=false;drawTimeline()}});
 document.addEventListener('change',e=>{if(e.target.id=="scT"){S.scOn=e.target.checked;store.set("scOn",S.scOn)}if(e.target.id=="whyT"){S.why=e.target.checked;store.set("why",S.why);render()}if(e.target.id=="bias")glove.bias=e.target.checked});
 document.getElementById('profChip').addEventListener('click',()=>{
+  if(S.onb||S.phase)return;
   const names=Object.keys(S.profiles), i=names.indexOf(S.active);
-  if(i==names.length-1&&names.length<4){const n="Person "+(names.length+1);S.profiles[n]=null;S.active=n}else S.active=names[(i+1)%names.length];
+  if(i==names.length-1){S.onb={step:"name",tried:[],fresh:false};render();return}
+  S.active=names[(i+1)%names.length];
   store.set("profiles",S.profiles);store.set("active",S.active);recognize=makeRecognizer();S.calMsg=`Now ${S.active}${S.profiles[S.active]?"":" (not calibrated)"}`;render();
 });
-document.getElementById('profChip').title="Tap to switch person; a new person is added after the last";
+document.getElementById('profChip').title="Tap to switch person; after the last one it sets up a new person";
 let demoT=null;
 document.getElementById('demo').addEventListener('click',async()=>{
   if(demoT)return; demoT=1; S.tab="translate"; render();
@@ -537,6 +609,7 @@ setInterval(()=>{
   const h3=document.getElementById('hand3d');if(h3){const st=getComputedStyle(document.documentElement);drawHand3D(h3,r.bend,fr,{palm:st.getPropertyValue('--pric').trim()||"#dbe9f8",edge:"rgba(0,0,0,.35)",skin:getComputedStyle(h3).color})}
   drawHand(); liveUpdate();
 },50);
+if(!store.get("onbDone",false))S.onb={step:"welcome",tried:[],fresh:true};
 render();
 }
 </script>
