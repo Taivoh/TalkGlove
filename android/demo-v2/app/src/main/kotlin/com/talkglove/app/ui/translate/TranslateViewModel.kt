@@ -11,13 +11,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.talkglove.app.TalkGloveApplication
 import com.talkglove.app.data.CalibrationStore
 import com.talkglove.app.data.ConversationLog
+import com.talkglove.app.data.CustomSignStore
 import com.talkglove.app.data.Utterance
 import com.talkglove.app.data.GloveRepository
 import com.talkglove.app.tts.Speaker
 import com.talkglove.classifier.Recognition
 import com.talkglove.classifier.Recognizer
 import com.talkglove.classifier.SentenceHistory
+import com.talkglove.classifier.CustomReading
+import com.talkglove.classifier.CustomSignLayer
 import com.talkglove.classifier.Sign
+import com.talkglove.classifier.Token
+import com.talkglove.classifier.token
 import com.talkglove.classifier.Transcript
 import com.talkglove.tg1.Tg1Frame
 import kotlinx.coroutines.Dispatchers
@@ -40,10 +45,12 @@ data class TranslateUiState(
     val recognition: Recognition? = null,
     /** The latest frame, for the 3D hand's tilt. */
     val frame: Tg1Frame? = null,
-    /** Signs in the sentence being built. */
-    val transcript: List<Sign> = emptyList(),
+    /** Custom-sign reading for the same frame. */
+    val custom: CustomReading? = null,
+    /** Words in the sentence being built: built-in and custom signs. */
+    val transcript: List<Token> = emptyList(),
     /** Finished sentences, newest first. */
-    val history: List<List<Sign>> = emptyList(),
+    val history: List<List<Token>> = emptyList(),
     val speakMode: SpeakMode = SpeakMode.EACH_SIGN,
     /** A pause this long after the last sign finishes the sentence; 0 = only by hand. */
     val autoFinishSeconds: Int = 3,
@@ -58,10 +65,12 @@ class TranslateViewModel(
     private val speaker: Speaker,
     private val prefs: SharedPreferences,
     private val conversation: ConversationLog,
+    customSigns: CustomSignStore,
 ) : ViewModel() {
 
     private val recognizer = Recognizer(calibrationStore.effective)
-    private val history = SentenceHistory()
+    private val history = SentenceHistory<Token>()
+    private val customLayer = CustomSignLayer()
     private var autoFinishJob: Job? = null
     private val _state = MutableStateFlow(
         TranslateUiState(
@@ -82,24 +91,30 @@ class TranslateViewModel(
                     _state.update { it.copy(calibrated = saved != null) }
                 }
             }
+            launch { customSigns.signs.collect { customLayer.signs = it; customLayer.reset() } }
             launch { speaker.ready.collect { r -> _state.update { it.copy(ttsReady = r) } } }
             repository.frames.collect { frame -> onRecognition(recognizer.onFrame(frame), frame) }
         }
     }
 
     private fun onRecognition(r: Recognition, frame: Tg1Frame) {
-        val sign = r.committed
-        _state.update { it.copy(recognition = r, frame = frame) }
-        when (sign) {
+        val custom = customLayer.onRecognition(r)
+        _state.update { it.copy(recognition = r, frame = frame, custom = custom) }
+        custom.committed?.let { addToken(it.token); return }
+        // While a custom sign is being read, built-in commits of the same hand are ignored.
+        if (custom.raw != null) return
+        when (val sign = r.committed) {
             null -> return
             // The CLEAR gesture throws the sentence away; it is not kept in the history.
             Sign.CLEAR -> clearTranscript()
-            else -> {
-                _state.update { it.copy(transcript = it.transcript + sign) }
-                if (_state.value.speakMode == SpeakMode.EACH_SIGN) sign.spoken?.let(speaker::speak)
-                scheduleAutoFinish()
-            }
+            else -> addToken(sign.token)
         }
+    }
+
+    private fun addToken(t: Token) {
+        _state.update { it.copy(transcript = it.transcript + t) }
+        if (_state.value.speakMode == SpeakMode.EACH_SIGN) t.spoken?.let(speaker::speak)
+        scheduleAutoFinish()
     }
 
     private fun scheduleAutoFinish() {
@@ -141,7 +156,7 @@ class TranslateViewModel(
 
     fun speakTranscript() = speaker.speak(Transcript.spoken(_state.value.transcript))
 
-    fun speak(signs: List<Sign>) = speaker.speak(Transcript.spoken(signs))
+    fun speak(tokens: List<Token>) = speaker.speak(Transcript.spoken(tokens))
 
     fun clearTranscript() {
         autoFinishJob?.cancel()
@@ -166,7 +181,7 @@ class TranslateViewModel(
                 val app = this[APPLICATION_KEY] as TalkGloveApplication
                 TranslateViewModel(
                     app.repository, app.calibrationStore, Speaker(app as Application),
-                    app.getSharedPreferences("translate", Context.MODE_PRIVATE), app.conversation,
+                    app.getSharedPreferences("translate", Context.MODE_PRIVATE), app.conversation, app.customSigns,
                 )
             }
         }

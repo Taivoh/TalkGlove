@@ -3,6 +3,7 @@ package com.talkglove.app
 import android.app.Application
 import com.talkglove.app.data.CalibrationStore
 import com.talkglove.app.data.ConversationLog
+import com.talkglove.app.data.CustomSignStore
 import com.talkglove.app.data.GloveRepository
 import com.talkglove.app.data.SessionRecorder
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +20,9 @@ class TalkGloveApplication : Application() {
     val sessionRecorder: SessionRecorder by lazy { SessionRecorder(repository, appScope) }
 
     val calibrationStore: CalibrationStore by lazy { CalibrationStore(this) }
+
+    /** Hand shapes people recorded and named on Calibrate. */
+    val customSigns: CustomSignStore by lazy { CustomSignStore(this) }
 
     /** Both sides of the conversation: signed sentences and what the hearing person said. */
     val conversation: ConversationLog by lazy { ConversationLog() }

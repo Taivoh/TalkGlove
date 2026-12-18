@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -107,6 +108,8 @@ fun CalibrateScreen(
             Button(onClick = { actions.startGuidedSession() }, enabled = !ui.busy) { Text("Start guided session") }
             ui.guidedReport?.let { GuidedReportView(it) }
         }
+
+        CustomSignsSection(ui, actions)
 
         Section("Record labelled samples") {
             Text(
@@ -267,3 +270,43 @@ private val SIGN_HINTS: Map<Sign, String> = mapOf(
     Sign.HELLO to "Open hand, move it out from the forehead",
     Sign.CLEAR to "Open hand, wave side to side",
 )
+
+@Composable
+private fun CustomSignsSection(ui: CalibrateUiState, actions: CalibrateViewModel) {
+    val signs by actions.customSigns.collectAsStateWithLifecycle()
+    var word by remember { mutableStateOf("") }
+    Section("Custom signs") {
+        Text(
+            "Make a still hand shape that isn't one of the 15 signs, give it a word, and record it for 2 s. " +
+                "Translate then reads that shape as your word. Calibrate first, so the shape is stored as bend, not raw counts.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = word,
+                onValueChange = { word = it },
+                label = { Text("Word") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { actions.recordCustomSign(word) }, enabled = !ui.busy && word.isNotBlank()) { Text("Record") }
+        }
+        signs.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    s.levels.joinToString(" ") { l -> if (l < 0.25) "S" else if (l < 0.75) "H" else "B" },
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = { actions.deleteCustomSign(s.word) }) { Text("Delete") }
+            }
+        }
+        Text(
+            "With the simulator, pick Horns or Three in the pose picker to try it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

@@ -9,9 +9,15 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.talkglove.app.TalkGloveApplication
 import com.talkglove.app.data.CalibrationStore
+import com.talkglove.app.data.CustomSignStore
 import com.talkglove.app.data.GloveRepository
 import com.talkglove.classifier.CalibrationIssue
 import com.talkglove.classifier.FlexCalibration
+import com.talkglove.classifier.CustomSign
+import com.talkglove.classifier.CustomSignLayer
+import com.talkglove.classifier.Motion
+import com.talkglove.classifier.MotionConfig
+import com.talkglove.classifier.MotionFeatures
 import com.talkglove.classifier.Sign
 import com.talkglove.classifier.eval.Evaluation
 import com.talkglove.classifier.eval.Trial
@@ -84,6 +90,7 @@ class CalibrateViewModel(
     private val app: Application,
     private val repository: GloveRepository,
     private val store: CalibrationStore,
+    private val customStore: CustomSignStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CalibrateUiState(saved = store.calibration.value, user = csvUser(store.active.value)))
@@ -206,6 +213,38 @@ class CalibrateViewModel(
         }
     }
 
+    val customSigns: StateFlow<List<CustomSign>> = customStore.signs
+
+    /**
+     * Records 2 s of a still hand and saves its calibrated bend under [word]. Refused when the hand
+     * moved, or when the shape is too close to a built-in sign to tell apart.
+     */
+    fun recordCustomSign(word: String) = run {
+        val clean = CustomSignStore.cleanWord(word)
+        if (clean.isEmpty()) {
+            _state.update { it.copy(message = "Type the word first") }
+            return@run
+        }
+        countdown(Phase.READY_SIGN)
+        val frames = capture(Phase.CAPTURE_SIGN) ?: return@run fail()
+        val cal = store.effective
+        val levels = (0 until 5).map { f -> frames.map { cal.normalize(it)[f] }.average() }
+        val motion = MotionFeatures.of(frames).classify(MotionConfig())
+        val clash = CustomSignLayer.clashes(levels).firstOrNull()
+        val msg = when {
+            motion != Motion.STILL -> "The hand moved. Custom signs are still shapes: hold it steady and record again."
+            clash != null && clash.second < CLASH_DIST ->
+                "That looks like ${Sign.forStillShape(clash.first).label}, a built-in sign. Try a more different shape."
+            else -> {
+                customStore.save(CustomSign(clean, levels))
+                "Saved \"$clean\". Make the shape on Translate to use it."
+            }
+        }
+        _state.update { it.copy(message = msg) }
+    }
+
+    fun deleteCustomSign(word: String) = customStore.delete(word)
+
     fun clearRecordings() {
         rows.clear()
         _state.update { it.copy(recordedFrames = 0, reps = emptyMap(), message = "Recordings cleared") }
@@ -277,10 +316,13 @@ class CalibrateViewModel(
         const val CAPTURE_FRAMES = 40
         const val COUNTDOWN_MS = 2_000L
 
+        /** A custom shape nearer than this (L1) to a built-in shape is refused. */
+        const val CLASH_DIST = 0.6
+
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as TalkGloveApplication
-                CalibrateViewModel(app, app.repository, app.calibrationStore)
+                CalibrateViewModel(app, app.repository, app.calibrationStore, app.customSigns)
             }
         }
     }

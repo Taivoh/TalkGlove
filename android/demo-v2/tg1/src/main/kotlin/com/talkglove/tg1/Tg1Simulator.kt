@@ -180,6 +180,15 @@ class Tg1Simulator(
     companion object {
         private const val R_FIXED = 10_000.0
 
+        /**
+         * Shapes that are not built-in signs, for trying custom signs on the simulator. Not in the
+         * automatic cycle.
+         */
+        val EXTRA_POSES = listOf(
+            SimPose.fromCode("ROCK", "Horns (index and little up)", "BSBBS"),
+            SimPose.fromCode("THREE", "Three (thumb, index, middle)", "SSSBB"),
+        )
+
         /** Open hand first and fist second (tests rely on that), then every sign in the vocabulary. */
         val DEFAULT_POSES = listOf(
             SimPose.fromCode("FIVE", "5 (open hand)", "SSSSS"),

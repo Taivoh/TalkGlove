@@ -5,29 +5,36 @@ package com.talkglove.classifier
  * ("L", "V" -> "LV") and are spelled out letter by letter when spoken; whole-word signs stand alone.
  */
 object Transcript {
-    fun display(signs: List<Sign>): String = buildString {
+    @JvmName("displaySigns")
+    fun display(signs: List<Sign>): String = display(signs.filter { it != Sign.CLEAR }.map { it.token })
+
+    @JvmName("spokenSigns")
+    fun spoken(signs: List<Sign>): String = spoken(signs.map { it.token })
+
+    fun display(tokens: List<Token>): String = buildString {
         var prevLetter = false
-        for (s in signs) {
-            if (s == Sign.CLEAR) continue
-            val letter = s.isLetter
-            if (isNotEmpty() && !(letter && prevLetter)) append(' ')
-            append(s.label)
-            prevLetter = letter
+        for (t in tokens) {
+            if (isNotEmpty() && !(t.letter && prevLetter)) append(' ')
+            append(t.label)
+            prevLetter = t.letter
         }
     }
 
-    fun spoken(signs: List<Sign>): String = signs.mapNotNull { it.spoken }.joinToString(" ")
-
-    private val Sign.isLetter: Boolean get() = label.length == 1 && label[0].isLetter()
+    fun spoken(tokens: List<Token>): String = tokens.mapNotNull { it.spoken }.joinToString(" ")
 }
 
+/** One word of a sentence: a built-in sign or a recorded custom sign. */
+data class Token(val label: String, val spoken: String?, val letter: Boolean)
+
+val Sign.token: Token get() = Token(label, spoken, letter = label.length == 1 && label[0].isLetter())
+
 /** Finished sentences, newest first, capped at [limit]. */
-class SentenceHistory(private val limit: Int = 20) {
-    private val items = ArrayDeque<List<Sign>>()
-    val sentences: List<List<Sign>> get() = items.toList()
+class SentenceHistory<T>(private val limit: Int = 20) {
+    private val items = ArrayDeque<List<T>>()
+    val sentences: List<List<T>> get() = items.toList()
 
     /** Stores a finished sentence; empty sentences are ignored. */
-    fun add(signs: List<Sign>) {
+    fun add(signs: List<T>) {
         if (signs.isEmpty()) return
         items.addFirst(signs)
         while (items.size > limit) items.removeLast()

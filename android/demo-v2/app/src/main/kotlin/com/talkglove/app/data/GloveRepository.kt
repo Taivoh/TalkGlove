@@ -83,7 +83,7 @@ class GloveRepository(
     val frames: SharedFlow<Tg1Frame> = _frames.asSharedFlow()
 
     /** Poses the simulator can hold, for the pose pickers. */
-    val simulatorPoses: List<SimPose> = simulator.availablePoses
+    val simulatorPoses: List<SimPose> = simulator.availablePoses + Tg1Simulator.EXTRA_POSES
 
     private val _state = MutableStateFlow(GloveState(diagnostics = diagnostics.snapshot(clock())))
     val state: StateFlow<GloveState> = _state.asStateFlow()

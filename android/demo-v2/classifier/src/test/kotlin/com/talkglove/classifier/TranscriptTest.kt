@@ -13,7 +13,7 @@ class TranscriptTest {
 
     @Test
     fun `history keeps the newest sentences first and drops empty ones`() {
-        val h = SentenceHistory(limit = 2)
+        val h = SentenceHistory<Sign>(limit = 2)
         h.add(listOf(Sign.A)); h.add(emptyList()); h.add(listOf(Sign.B)); h.add(listOf(Sign.C))
         assertEquals(listOf(listOf(Sign.C), listOf(Sign.B)), h.sentences)
     }

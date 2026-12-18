@@ -115,15 +115,16 @@ private fun CurrentSign(ui: TranslateUiState) {
     val r = ui.recognition
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val customWord = ui.custom?.raw?.word
             Text(
-                r?.stable?.label ?: "—",
-                fontSize = 64.sp,
+                customWord ?: r?.stable?.label ?: "—",
+                fontSize = if ((customWord?.length ?: 0) > 8) 44.sp else 64.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                color = if (r?.stable != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (customWord != null || r?.stable != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                when (val raw = r?.raw) {
+                if (customWord != null) "Your sign \"$customWord\"" else when (val raw = r?.raw) {
                     null -> if (r == null) "Waiting for frames" else "Not a sign (closest shape ${r.shape.best.name.lowercase(Locale.US)})"
                     else -> "Reading ${raw.label}"
                 } + motionText(r?.motion),
