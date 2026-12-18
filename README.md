@@ -2,7 +2,7 @@
 **Smart Gloves ASL Translation System**  
 *Ilia State University · School of Technology · CE490A Senior Design Project*
 
-> **Project Status:** Design-Stage (Rev 2.4) — Hardware assembly, Nano firmware, and Android monitor app are currently `TO BE IMPLEMENTED`.
+> **Project Status:** Design-Stage (Rev 2.4). Hardware is not yet assembled or tested. A first Nano sketch exists ([`firmware/talkglove_telemetry.ino`](firmware/talkglove_telemetry.ino): TG1 at 20 Hz over USB serial at 115,200 baud; the HC-05 link at 38,400 baud is not wired in yet). [`android/demo-v1`](android/demo-v1/) is a simulator-only demo kept as a reference archive; the Bluetooth companion app is `TO BE IMPLEMENTED`.
 
 ---
 
