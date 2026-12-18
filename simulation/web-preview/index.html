@@ -411,6 +411,8 @@ const V={
   <div class="card"><b>Custom signs</b><p class="muted small">Make a still shape that isn't one of the 15 signs (try Horns or Three on the glove), give it a word, record 2 s. Translate then reads it as your word.</p>
    <form class="row" id="customF"><input type="text" id="cword" placeholder="Word" autocomplete="off"><button class="btn" ${S.phase?"disabled":""}>Record</button></form>
    ${S.customs.map((c,i)=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(c.word)} <span class="muted small">${c.levels.map(l=>l<.25?"S":l<.75?"H":"B").join("")}</span></span><button class="chip" data-delc="${i}">Delete</button></div>`).join('')}</div>
+  <div class="card"><b>Start over</b><p class="muted small">Forgets every person, calibration, custom sign and setting in this preview, then opens the Welcome screen again.</p>
+   <button class="btn o" data-a="startOver">Start over</button></div>
   <div class="card"><b>Guided session</b><p class="muted small">Asks for every sign once in a random order, records it, then shows how the recognizer did for ${esc(S.active)}. The app asks twice and saves the CSV.</p>
    <button class="btn" data-a="guided" ${S.phase?"disabled":""}>Start guided session</button>
    ${g&&g.report?`<p style="margin:10px 0 4px;font-weight:600">${esc(S.active)}: ${Math.round(g.report.acc*100)}% correct (${g.report.n} signs)</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px" class="small">${g.report.per.map(([s,ok])=>`<span style="color:${ok?'inherit':'var(--acc)'}">${esc(lab(s))} ${ok?"✓":"✗"}</span>`).join('')}</div>`:""}</div>`;
@@ -606,6 +608,7 @@ document.addEventListener('click',e=>{
   if(a=="tlPrev"&&S.tl){const n=[...S.tl.commits].reverse().find(([k])=>k<S.cur-1);if(n){S.cur=Math.max(0,n[0]-10);drawTimeline()}}
   if(a=="reset"){S.profiles[S.active]=null;store.set("profiles",S.profiles);S.calMsg="Back to the nominal calibration";render()}
   if(a=="guided"&&!S.phase)guided();
+  if(a=="startOver"){try{Object.keys(localStorage).filter(k=>k.startsWith("tg_")).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}
 });
 document.getElementById('show').addEventListener('click',e=>e.currentTarget.style.display="none");
 document.addEventListener('input',e=>{if(e.target.id=="tlR"){S.cur=+e.target.value;S.playing=false;drawTimeline()}});
