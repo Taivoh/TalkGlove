@@ -214,6 +214,7 @@ private fun CountersBlock(c: LinkCounters) {
     StatRow("Lost (sequence gaps)", "${c.lost}  (${fmt("%.2f", c.lossPercent)} %)", warn = c.lost > 0)
     StatRow("Bad lines", c.bad.toString(), warn = c.bad > 0)
     StatRow("Out of order", c.outOfOrder.toString(), warn = c.outOfOrder > 0)
+    StatRow("Sequence glitches (not counted lost)", c.seqGlitches.toString(), warn = c.seqGlitches > 0)
     StatRow("Glove resets", c.resets.toString(), warn = c.resets > 0)
     StatRow("Frames outside 72-384", c.outOfEnvelope.toString(), warn = c.outOfEnvelope > 0)
     StatRow("Longest gap", "${c.maxGapMs} ms", warn = c.maxGapMs > 200)

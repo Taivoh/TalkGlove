@@ -109,6 +109,10 @@ internal class StableSignFilter(private val params: RecognizerParams) {
     }
 
     private companion object {
-        val SLOW = setOf(Sign.B, Sign.FIVE, Sign.A)
+        /**
+         * B, 5 and A wait for motion to show. HELLO waits too: a wave that starts slowly first looks like
+         * general movement, and CLEAR only wins once the wave axis dominates.
+         */
+        val SLOW = setOf(Sign.B, Sign.FIVE, Sign.A, Sign.HELLO)
     }
 }

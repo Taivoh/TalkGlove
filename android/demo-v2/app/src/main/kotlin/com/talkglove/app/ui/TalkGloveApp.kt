@@ -4,6 +4,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -56,6 +66,19 @@ fun TalkGloveApp() {
     val calibrateState by calibrate.state.collectAsStateWithLifecycle()
     var showConnect by rememberSaveable { mutableStateOf(false) }
     val connectGlove = { showConnect = true }
+    val context = LocalContext.current
+    val replayLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) monitor.connectReplay(uri, displayName(context, uri))
+    }
+    val replayError by monitor.replayError.collectAsStateWithLifecycle()
+
+    // Keep the screen on while a glove, simulator or recording is streaming, so the demo never dims.
+    val view = LocalView.current
+    val streaming = state.connection != ConnectionState.Disconnected
+    DisposableEffect(streaming) {
+        view.keepScreenOn = streaming
+        onDispose { view.keepScreenOn = false }
+    }
 
     Scaffold(
         topBar = {
@@ -66,6 +89,7 @@ fun TalkGloveApp() {
                         connection = state.connection,
                         onSimulator = monitor::connectSimulator,
                         onGlove = connectGlove,
+                        onReplay = { replayLauncher.launch(arrayOf("text/*", "application/octet-stream")) },
                         onDisconnect = monitor::disconnect,
                     )
                 },
@@ -94,6 +118,14 @@ fun TalkGloveApp() {
     }
 
     if (showConnect) ConnectGloveDialog(monitor, onDismiss = { showConnect = false })
+    replayError?.let { msg ->
+        AlertDialog(
+            onDismissRequest = monitor::clearReplayError,
+            title = { Text("Can't replay that file") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = monitor::clearReplayError) { Text("OK") } },
+        )
+    }
 }
 
 /** Shows the active source and switches between Simulator and HC-05. Always visible during the demo. */
@@ -102,6 +134,7 @@ private fun SourceChip(
     connection: ConnectionState,
     onSimulator: () -> Unit,
     onGlove: () -> Unit,
+    onReplay: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -116,9 +149,16 @@ private fun SourceChip(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Simulator") }, onClick = { open = false; onSimulator() })
             DropdownMenuItem(text = { Text("HC-05 glove…") }, onClick = { open = false; onGlove() })
+            DropdownMenuItem(text = { Text("Replay a recording (CSV)…") }, onClick = { open = false; onReplay() })
             if (connection != ConnectionState.Disconnected) {
                 DropdownMenuItem(text = { Text("Disconnect") }, onClick = { open = false; onDisconnect() })
             }
         }
     }
 }
+
+/** The file's display name, for the source chip. */
+private fun displayName(context: Context, uri: Uri): String =
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    } ?: "Recording"

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothSocket
 import android.os.Build
+import com.talkglove.tg1.Tg1LineAssembler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -37,20 +38,11 @@ class Hc05Source(
             val socket = connect(current)
             val input = socket.inputStream
             val buf = ByteArray(512)
-            val line = StringBuilder(MAX_LINE_CHARS)
+            val assembler = Tg1LineAssembler(MAX_LINE_CHARS)
             while (true) {
                 val n = input.read(buf)
                 if (n < 0) throw IOException("HC-05 closed the link")
-                for (i in 0 until n) {
-                    val c = (buf[i].toInt() and 0xFF).toChar()
-                    if (c == '\n') {
-                        emit(line.toString().trimEnd('\r'))
-                        line.setLength(0)
-                    } else if (line.length < MAX_LINE_CHARS) {
-                        // Past the cap the rest is dropped; the parser then rejects the line as TOO_LONG.
-                        line.append(c)
-                    }
-                }
+                for (i in 0 until n) assembler.accept(buf[i])?.let { emit(it) }
             }
         } finally {
             handle.dispose()

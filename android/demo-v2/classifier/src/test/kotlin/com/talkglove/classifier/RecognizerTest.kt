@@ -187,4 +187,23 @@ class MotionFeaturesTest {
         // Strong rotation on two axes at once is neither a clean nod nor a clean wave.
         assertEquals(Motion.MOVING, MotionFeatures.of(frames(gx = sine(100_000), gz = sine(100_000))).classify(cfg))
     }
+
+    @Test
+    fun `a constant gyro offset is not motion`() {
+        // 40 deg/s of bias on every axis is above the 30 deg/s moving threshold if read raw.
+        assertEquals(Motion.STILL, MotionFeatures.of(frames(gx = { 40_000 }, gz = { -40_000 })).classify(cfg))
+        assertEquals(Motion.NOD, MotionFeatures.of(frames(gx = { 40_000 + sine(100_000)(it) }, gz = { -40_000 })).classify(cfg))
+    }
+
+    @Test
+    fun `hand movement is judged on the acceleration magnitude, whatever the orientation`() {
+        // Same 300 mg push, with gravity on y and then on z: both are MOVING.
+        val onY = List(20) { i -> Tg1Frame(i.toLong(), i * 50L, 293, 293, 293, 293, 293, 0, -1000 + sine(300)(i), 0, 0, 0, 0) }
+        val onZ = List(20) { i -> Tg1Frame(i.toLong(), i * 50L, 293, 293, 293, 293, 293, 0, 0, 1000 + sine(300)(i), 0, 0, 0) }
+        assertEquals(Motion.MOVING, MotionFeatures.of(onY).classify(cfg))
+        assertEquals(Motion.MOVING, MotionFeatures.of(onZ).classify(cfg))
+        // A still hand tilted to a new angle has a constant |a|: not moving.
+        val tilted = List(20) { i -> Tg1Frame(i.toLong(), i * 50L, 293, 293, 293, 293, 293, 600, -800, 0, 0, 0, 0) }
+        assertEquals(Motion.STILL, MotionFeatures.of(tilted).classify(cfg))
+    }
 }

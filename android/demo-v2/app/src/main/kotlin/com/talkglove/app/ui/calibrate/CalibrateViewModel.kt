@@ -58,7 +58,7 @@ data class CalibrateUiState(
 }
 
 /** Labels in the spelling tools/recognize.py uses, plus the motion signs and a reject class. */
-val LABELS: List<String> = Sign.entries.map { if (it == Sign.I_LOVE_YOU) "ILOVEYOU" else it.label } + "UNKNOWN"
+val LABELS: List<String> = Sign.entries.map { it.csvLabel } + Sign.UNKNOWN_LABEL
 
 class CalibrateViewModel(
     private val app: Application,

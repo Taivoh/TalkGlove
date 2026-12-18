@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 enum class SourceKind(val label: String) {
     SIMULATOR("Simulator"),
     HC05("HC-05"),
+    REPLAY("Recording"),
 }
 
 /**

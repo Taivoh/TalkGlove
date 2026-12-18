@@ -46,16 +46,31 @@ The app never scans, so it asks for neither `BLUETOOTH_SCAN` nor location. Bluet
 
 1. Bend per finger = (flat - counts) / (flat - fist), clamped to 0..1, averaged over 5 frames.
 2. Nearest S/H/B shape by L1 distance, as in `tools/recognize.py`: reject above 1.0 or with a margin under 0.3. A plain fist (BBBBB) is added as a shape.
-3. Motion over the last 1 s of IMU data: a dominant gyro axis means NOD (x) or WAVE (z), and other gyro or accel activity means MOVING. The axes are settings in `MotionConfig`, because the IMU mounting is not fixed yet.
+3. Motion over the last 1 s of IMU data. Gyro values are measured as spread around their mean, so an un-zeroed gyro offset is ignored. A dominant gyro axis means NOD (x) or WAVE (z). Other gyro activity, or a change in the acceleration magnitude |a| (which doesn't depend on hand orientation), means MOVING. The axes are settings in `MotionConfig`, because the IMU mounting is not fixed yet.
 4. Open hand (index to little straight, whatever the thumb): WAVE gives CLEAR, other motion gives HELLO, and still gives B or 5 by thumb. Fist: NOD gives YES, still gives A.
-5. A sign must hold 300 ms to count, or 700 ms for still B, 5 and A, so the motion signs that start from those shapes are not mistaken for them. Each sign is committed once, and repeating it needs a break in between.
+5. A sign must hold 300 ms to count, or 700 ms for still B, 5, A and for HELLO, so that motion signs and the slower CLEAR wave have time to show. Motion signs commit in a median of 0.6 to 1.0 s, inside the 1.4 s budget. Each sign is committed once, and repeating it needs a break in between.
 
 ## Milestones
 
 1. **Skeleton, simulator, Raw Sensor Monitor.** Done.
 2. **Calibration with CSV export, `:classifier`, Live Translate with TTS.** Done, on the simulator.
 3. **HC-05 over Bluetooth Classic RFCOMM.** Done in the app: `BLUETOOTH_CONNECT`, a picker for paired devices, and automatic reconnect. Still to verify on real hardware.
-4. Tuning on the real glove (B / 5 / HELLO, A / YES) and demo polish.
+4. **Tuning.** Hardware-free part done: a simulated-wearer accuracy report, a CSV evaluator for real recordings, CSV replay in the app, and review fixes (gyro offset, |a| trigger, glitch-proof drop counter). Tuning on the real glove waits for hardware.
+
+## Accuracy report
+
+```
+./gradlew :classifier:evaluate                                   # 30 simulated wearers x 5 reps of all 15 signs
+./gradlew :classifier:evaluate --args="../../data/session1.csv"   # real recordings (collect.py or the app's CSV export)
+```
+
+It prints a confusion matrix, per-sign accuracy, median time to commit, and the at-risk pairs (B / 5 / HELLO / CLEAR, A / YES, L / D). Simulated wearers vary in sensor flat/fist counts across the whole envelope, finger sloppiness, gyro offset, motion strength, axis crosstalk, and how quickly they start a motion. Current result: **94.8 %** overall. The weak spot is L vs D (they differ only by a half-bent thumb), which the reject path turns into UNKNOWN instead of a wrong word. `EvaluationTest` keeps this from regressing.
+
+For real recordings, each user needs `CAL_FLAT` and `CAL_FIST` rows. The Calibrate screen adds them automatically.
+
+## Replay
+
+**Replay a recording (CSV)…** in the source chip plays an exported CSV back as if the glove were live, looping at 20 Hz. It's useful for demos and for checking a recording session on the phone.
 
 ## Build and test
 
