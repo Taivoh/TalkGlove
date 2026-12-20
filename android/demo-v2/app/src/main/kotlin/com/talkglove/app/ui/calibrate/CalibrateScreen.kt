@@ -14,7 +14,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.talkglove.app.ui.common.TgCard
+import com.talkglove.app.ui.common.TgIcon
+import com.talkglove.app.ui.common.TgIcons
+import com.talkglove.app.ui.common.ThinBar
+import com.talkglove.app.ui.common.TonalButton
+import com.talkglove.app.ui.theme.MonoStyle
+import com.talkglove.app.ui.theme.Tg
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,33 +69,31 @@ fun CalibrateScreen(
     }
 
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (ui.busy) PromptCard(ui, actions::cancel)
-        ui.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        ui.message?.let { Text(it, color = Tg.Accent, style = MaterialTheme.typography.labelLarge) }
 
-        Section("Calibration") {
+        Section("Calibration", trailing = { SavedPill(ui.saved != null) }) {
             Text(
                 "Records 2 s of a flat hand, then 2 s of a fist, and stores each finger's counts. " +
-                    "Bending lowers the count, so flat is the high end.",
+                    "Bending lowers the count, so flat is the high end." + if (ui.saved == null) " Until then, nominal values are used." else "",
                 style = MaterialTheme.typography.bodyMedium,
+                color = Tg.Muted,
             )
             Spacer(Modifier.height(8.dp))
-            CalibrationTable(
-                title = if (ui.saved != null) "Saved" else "Not calibrated: using nominal values",
-                cal = ui.saved ?: FlexCalibration.DEFAULT,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions::startCalibration, enabled = !ui.busy) { Text("Calibrate") }
-                if (ui.saved != null) TextButton(onClick = actions::resetToDefault, enabled = !ui.busy) { Text("Reset") }
+            CalibrationTable(cal = ui.saved ?: FlexCalibration.DEFAULT)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = actions::startCalibration, enabled = !ui.busy, shape = RoundedCornerShape(16.dp)) { Text("Calibrate") }
+                if (ui.saved != null) TextButton(onClick = actions::resetToDefault, enabled = !ui.busy) { Text("Reset", color = Tg.Muted) }
             }
         }
 
         ui.candidate?.let { cal ->
             Section("New calibration") {
-                CalibrationTable("Captured", cal)
+                CalibrationTable(cal)
                 ui.issues.forEach {
                     Text(
                         "${it.finger.label}: ${it.message}",
@@ -92,8 +103,8 @@ fun CalibrateScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = actions::saveCandidate, enabled = cal.isUsable) { Text("Save") }
-                    OutlinedButton(onClick = actions::discardCandidate) { Text("Discard") }
+                    Button(onClick = actions::saveCandidate, enabled = cal.isUsable, shape = RoundedCornerShape(16.dp)) { Text("Save") }
+                    TextButton(onClick = actions::discardCandidate) { Text("Discard", color = Tg.Muted) }
                 }
             }
         }
@@ -103,9 +114,10 @@ fun CalibrateScreen(
                 "Asks for every sign twice in a random order (get ready 2 s, hold 2 s, about 2 minutes), records it, " +
                     "then shows how well the recognizer did for ${ui.user.replace('_', ' ')}. The recordings join the CSV below.",
                 style = MaterialTheme.typography.bodyMedium,
+                color = Tg.Muted,
             )
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { actions.startGuidedSession() }, enabled = !ui.busy) { Text("Start guided session") }
+            Spacer(Modifier.height(12.dp))
+            TonalButton("Start guided session", { actions.startGuidedSession() }, Modifier.fillMaxWidth(), enabled = !ui.busy)
             ui.guidedReport?.let { GuidedReportView(it) }
         }
 
@@ -116,6 +128,7 @@ fun CalibrateScreen(
                 "Each recording is 2 s of one sign, saved with the same columns as tools/collect.py, " +
                     "so the CSV works with analyze.py and recognize.py. Calibration runs are included as CAL_FLAT and CAL_FIST.",
                 style = MaterialTheme.typography.bodyMedium,
+                color = Tg.Muted,
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -130,14 +143,15 @@ fun CalibrateScreen(
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions::recordSample, enabled = !ui.busy) { Text("Record ${ui.label}") }
+                Button(onClick = actions::recordSample, enabled = !ui.busy, shape = RoundedCornerShape(16.dp)) { Text("Record ${ui.label}") }
                 OutlinedButton(
+                    shape = RoundedCornerShape(16.dp),
                     onClick = { exportLauncher.launch(actions.suggestedFileName()) },
                     enabled = ui.recordedFrames > 0 && !ui.busy,
                 ) { Text("Export CSV") }
             }
             Spacer(Modifier.height(8.dp))
-            Text("${ui.recordedFrames} frames recorded", fontFamily = FontFamily.Monospace)
+            Text("${ui.recordedFrames} frames recorded", style = MonoStyle, color = Tg.Muted)
             if (ui.reps.isNotEmpty()) {
                 Text(
                     ui.reps.entries.joinToString("  ") { "${it.key}×${it.value}" },
@@ -156,8 +170,8 @@ fun CalibrateScreen(
 
 @Composable
 private fun PromptCard(ui: CalibrateUiState, onCancel: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    TgCard(color = Tg.Tint) {
+        Column {
             val sign = ui.promptSign
             if (sign != null) {
                 Text("Sign ${ui.guidedStep} of ${ui.guidedTotal}", style = MaterialTheme.typography.labelLarge)
@@ -171,28 +185,46 @@ private fun PromptCard(ui: CalibrateUiState, onCancel: () -> Unit) {
                 Text(ui.phase.prompt, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(progress = { ui.progress }, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = onCancel) { Text("Cancel") }
+            ThinBar(ui.progress, height = 6.dp)
+            TextButton(onClick = onCancel) { Text("Cancel", color = Tg.Muted) }
         }
     }
 }
 
+/** Flat, fist and span per finger, with a slim bar beside each span: teal when wide, amber when too narrow. */
 @Composable
-private fun CalibrationTable(title: String, cal: FlexCalibration) {
-    Text(title, style = MaterialTheme.typography.labelLarge)
-    Row(Modifier.fillMaxWidth()) {
+private fun CalibrationTable(cal: FlexCalibration) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("", Modifier.width(64.dp))
         listOf("Flat", "Fist", "Span").forEach {
-            Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Tg.Muted, textAlign = TextAlign.End)
         }
+        Spacer(Modifier.width(66.dp))
     }
     Finger.entries.forEachIndexed { i, finger ->
-        Row(Modifier.fillMaxWidth()) {
-            Text(finger.label, Modifier.width(64.dp))
-            listOf(cal.flat[i], cal.fist[i], cal.flat[i] - cal.fist[i]).forEach {
-                Text(it.toString(), Modifier.weight(1f), fontFamily = FontFamily.Monospace)
+        val span = cal.flat[i] - cal.fist[i]
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(finger.label, Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = Tg.Muted)
+            listOf(cal.flat[i], cal.fist[i], span).forEach {
+                Text(it.toString(), Modifier.weight(1f), style = MonoStyle.copy(fontSize = 14.sp), textAlign = TextAlign.End)
             }
+            Spacer(Modifier.width(10.dp))
+            ThinBar(span / 250f, Modifier.width(56.dp), color = if (span >= MIN_SPAN) Tg.Accent else Tg.Warning, height = 6.dp)
         }
+    }
+}
+
+/** Below this many counts between flat and fist, a finger is flagged (same rule as onboarding's check). */
+private const val MIN_SPAN = 40
+
+@Composable
+private fun SavedPill(saved: Boolean) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(if (saved) Tg.Pill else Tg.Warning.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (saved) TgIcon(TgIcons.Check, size = 14.dp, tint = Tg.Accent)
+        Text(if (saved) " Saved" else "Not saved", style = MaterialTheme.typography.labelMedium, color = if (saved) Tg.Accent else Tg.Warning)
     }
 }
 
@@ -208,13 +240,14 @@ private fun LabelPicker(label: String, onPick: (String) -> Unit) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            content()
+private fun Section(title: String, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    TgCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            trailing?.invoke()
         }
+        Spacer(Modifier.height(8.dp))
+        content()
     }
 }
 
@@ -235,9 +268,8 @@ private fun GuidedReportView(r: GuidedReport) {
                 Text(
                     "${sign.label} $ok/$n",
                     Modifier.weight(1f),
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (ok < n) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    style = MonoStyle,
+                    color = if (ok < n) Tg.Error else Tg.Text,
                 )
             }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -280,33 +312,38 @@ private fun CustomSignsSection(ui: CalibrateUiState, actions: CalibrateViewModel
             "Make a still hand shape that isn't one of the 15 signs, give it a word, and record it for 2 s. " +
                 "Translate then reads that shape as your word. Calibrate first, so the shape is stored as bend, not raw counts.",
             style = MaterialTheme.typography.bodyMedium,
+            color = Tg.Muted,
+        )
+        Spacer(Modifier.height(12.dp))
+        // Field and button stacked full width, so neither is cramped.
+        OutlinedTextField(
+            value = word,
+            onValueChange = { word = it },
+            label = { Text("Word") },
+            placeholder = { Text("For example: Water") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = word,
-                onValueChange = { word = it },
-                label = { Text("Word") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            Button(onClick = { actions.recordCustomSign(word) }, enabled = !ui.busy && word.isNotBlank()) { Text("Record") }
-        }
+        TonalButton("Record 2 s", { actions.recordCustomSign(word) }, Modifier.fillMaxWidth(), enabled = !ui.busy && word.isNotBlank())
         signs.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     s.levels.joinToString(" ") { l -> if (l < 0.25) "S" else if (l < 0.75) "H" else "B" },
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MonoStyle,
+                    color = Tg.Muted,
                 )
-                TextButton(onClick = { actions.deleteCustomSign(s.word) }) { Text("Delete") }
+                TextButton(onClick = { actions.deleteCustomSign(s.word) }) { Text("Delete", color = Tg.Muted) }
             }
         }
         Text(
             "With the simulator, pick Horns or Three in the pose picker to try it.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Tg.Faint,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -30,8 +29,17 @@ import kotlin.math.sqrt
  * The tilt assumes the IMU pod sits flat on the back of the hand with Y toward the fingers, as the
  * simulator and the 3D model's split layout do. If the real mounting differs, swap axes in [tiltOf].
  */
+/** How the hand is painted: [Lit] for the live hand, [Ghost] for a guide outline, [Dim] for an idle one. */
+data class HandColors(val skin: Color, val palm: Color, val edge: Color, val shade: Float) {
+    companion object {
+        val Lit = HandColors(skin = Color(0xFF6EE7D8), palm = Color(0xFF1E6A62), edge = Color(0xBF031412), shade = 0.2f)
+        val Ghost = HandColors(skin = Color(0xFF141B23), palm = Color(0x0D9BA8B7), edge = Color(0x809BA8B7), shade = 0f)
+        val Dim = HandColors(skin = Color(0xFF3A4757), palm = Color(0xFF1C2632), edge = Color(0x80000000), shade = 0.2f)
+    }
+}
+
 @Composable
-fun Hand3D(bend: DoubleArray?, frame: Tg1Frame?, modifier: Modifier = Modifier, height: Dp = 220.dp) {
+fun Hand3D(bend: DoubleArray?, frame: Tg1Frame?, modifier: Modifier = Modifier, height: Dp = 220.dp, colors: HandColors = HandColors.Lit) {
     val b = List(5) { i ->
         val v by animateFloatAsState((bend?.getOrNull(i) ?: 0.0).toFloat().coerceIn(0f, 1f), tween(120), label = "bend$i")
         v
@@ -39,9 +47,8 @@ fun Hand3D(bend: DoubleArray?, frame: Tg1Frame?, modifier: Modifier = Modifier, 
     val (pitchTarget, rollTarget) = tiltOf(frame)
     val pitch by animateFloatAsState(pitchTarget, tween(150), label = "pitch")
     val roll by animateFloatAsState(rollTarget, tween(150), label = "roll")
-    val skin = MaterialTheme.colorScheme.primary
-    val dark = MaterialTheme.colorScheme.onSurface
-    val palmColor = MaterialTheme.colorScheme.primaryContainer
+    val skin = colors.skin
+    val palmColor = colors.palm
 
     Canvas(modifier.fillMaxWidth().height(height)) {
         val model = HandPose(b.map { it.toDouble() }).segments()
@@ -59,7 +66,7 @@ fun Hand3D(bend: DoubleArray?, frame: Tg1Frame?, modifier: Modifier = Modifier, 
         drawPath(Path().apply { moveTo(palm[0].x, palm[0].y); palm.drop(1).forEach { lineTo(it.x, it.y) }; close() }, palmColor)
         drawPath(
             Path().apply { moveTo(palm[0].x, palm[0].y); palm.drop(1).forEach { lineTo(it.x, it.y) }; close() },
-            dark.copy(alpha = 0.35f),
+            colors.edge,
             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
         )
 
@@ -68,8 +75,8 @@ fun Hand3D(bend: DoubleArray?, frame: Tg1Frame?, modifier: Modifier = Modifier, 
             .sortedBy { (p, q, _) -> (p.second + q.second) / 2 }
             .forEach { (p, q, w) ->
                 val depth = (((p.second + q.second) / 2 + 0.6) / 1.2).coerceIn(0.0, 1.0).toFloat()
-                val color = lerp(lerp(skin, Color.Black, 0.35f), skin, depth)
-                drawLine(dark.copy(alpha = 0.4f), p.first, q.first, strokeWidth = (w * scale).toFloat() + 3.dp.toPx(), cap = StrokeCap.Round)
+                val color = lerp(lerp(skin, Color.Black, colors.shade), skin, depth)
+                drawLine(colors.edge, p.first, q.first, strokeWidth = (w * scale).toFloat() + 3.dp.toPx(), cap = StrokeCap.Round)
                 drawLine(color, p.first, q.first, strokeWidth = (w * scale).toFloat(), cap = StrokeCap.Round)
             }
     }

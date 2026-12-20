@@ -14,15 +14,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import com.talkglove.app.ui.common.EmptyState
+import com.talkglove.app.ui.common.ThinBar
+import com.talkglove.app.ui.common.TgIcon
+import com.talkglove.app.ui.common.TgIcons
+import com.talkglove.app.ui.common.pressable
+import com.talkglove.app.ui.theme.Tg
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.talkglove.app.data.Utterance
 import com.talkglove.app.speech.ListenState
 
 /**
@@ -54,71 +64,95 @@ fun ConversationScreen(vm: ConversationViewModel, signingNow: String) {
     val listState = rememberLazyListState()
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) listState.animateScrollToItem(lines.size - 1) }
 
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (lines.isEmpty()) {
-            Text(
-                "Finish a signed sentence on Translate (tap Done, or pause) and it appears here. " +
-                    "Tap Listen and the other person's reply shows up as text.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(lines) { Bubble(it) }
-        }
-        if (signingNow.isNotEmpty()) {
-            Text("Signing: $signingNow", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        when (val l = listen) {
-            is ListenState.Listening -> {
-                Text(l.partial.ifEmpty { "Listening…" }, fontSize = 24.sp)
-                LinearProgressIndicator(progress = { l.level }, modifier = Modifier.fillMaxWidth())
+    Column(Modifier.fillMaxSize()) {
+        if (lines.isEmpty() && signingNow.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    TgIcons.Mic,
+                    "Start a conversation",
+                    "Finish a signed sentence on Translate and it shows up here on the right. " +
+                        "Tap the mic and the other person's reply appears as large text on the left.",
+                )
             }
-            is ListenState.Failed -> Text(l.message, color = MaterialTheme.colorScheme.error)
-            ListenState.Idle -> {}
+        } else {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(lines) { Bubble(it.text, it.fromGlove) }
+                if (signingNow.isNotEmpty()) item { Bubble(signingNow, fromGlove = true, pending = true) }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (listen is ListenState.Listening) {
-                Button(onClick = vm::stopListening) { Text("Stop") }
-            } else {
-                Button(
-                    onClick = { if (vm.micGranted) vm.startListening() else askMic.launch(Manifest.permission.RECORD_AUDIO) },
+
+        // Reply area pinned to the bottom thumb zone.
+        Column(
+            Modifier.fillMaxWidth().background(Tg.Background).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (val l = listen) {
+                is ListenState.Listening -> {
+                    Text(l.partial.ifEmpty { "Listening…" }, style = MaterialTheme.typography.headlineSmall)
+                    ThinBar(l.level)
+                }
+                is ListenState.Failed -> Text(l.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                ListenState.Idle -> {}
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (vm.available) "Listen after each sentence" else "No speech recognition on this phone",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (lines.isNotEmpty()) {
+                        Text(
+                            "Clear conversation",
+                            Modifier.padding(top = 4.dp).pressable(onClick = vm::clear),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Tg.Muted,
+                        )
+                    }
+                }
+                Switch(
+                    checked = autoListen,
+                    onCheckedChange = { on ->
+                        vm.setAutoListen(on)
+                        if (on && !vm.micGranted) askMic.launch(Manifest.permission.RECORD_AUDIO)
+                    },
                     enabled = vm.available,
-                ) { Text("🎤 Listen") }
+                )
+                Spacer(Modifier.width(14.dp))
+                val listening = listen is ListenState.Listening
+                FilledIconButton(
+                    onClick = {
+                        if (listening) vm.stopListening()
+                        else if (vm.micGranted) vm.startListening() else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    enabled = vm.available,
+                    modifier = Modifier.size(60.dp),
+                    shape = CircleShape,
+                ) { TgIcon(if (listening) TgIcons.Stop else TgIcons.Mic, size = 26.dp, contentDescription = if (listening) "Stop" else "Listen") }
             }
-            TextButton(onClick = vm::clear, enabled = lines.isNotEmpty()) { Text("Clear") }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (vm.available) "Listen after each signed sentence" else "Speech recognition is not available on this phone",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Switch(
-                checked = autoListen,
-                onCheckedChange = { on ->
-                    vm.setAutoListen(on)
-                    if (on && !vm.micGranted) askMic.launch(Manifest.permission.RECORD_AUDIO)
-                },
-                enabled = vm.available,
-            )
         }
     }
 }
 
+/** Their speech on the left in slate, your signed sentences on the right in teal tint, in large type. */
 @Composable
-private fun Bubble(u: Utterance) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (u.fromGlove) Arrangement.End else Arrangement.Start) {
-        Card(
-            Modifier.widthIn(max = 320.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (u.fromGlove) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            ),
+private fun Bubble(text: String, fromGlove: Boolean, pending: Boolean = false) {
+    val shape = if (fromGlove) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromGlove) Arrangement.End else Arrangement.Start) {
+        Column(
+            Modifier.widthIn(max = 300.dp).clip(shape).background(if (fromGlove) Tg.Tint else Tg.Elevated)
+                .alpha(if (pending) 0.6f else 1f).padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Column(Modifier.padding(12.dp)) {
-                Text(if (u.fromGlove) "🤟 Signed" else "🗣 Heard", style = MaterialTheme.typography.labelSmall)
-                Text(u.text, fontSize = if (u.fromGlove) 20.sp else 26.sp)
-            }
+            Text(
+                (if (pending) "Signing…" else if (fromGlove) "You signed" else "They said").uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (fromGlove) Tg.Accent else Tg.Muted,
+            )
+            Text(text, style = MaterialTheme.typography.headlineSmall, color = Tg.Text)
         }
     }
 }

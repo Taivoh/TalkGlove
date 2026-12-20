@@ -11,7 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.ui.unit.sp
+import com.talkglove.app.ui.common.SectionLabel
+import com.talkglove.app.ui.common.StatChip
+import com.talkglove.app.ui.common.TgCard
+import com.talkglove.app.ui.theme.MonoStyle
+import com.talkglove.app.ui.theme.Tg
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,7 +45,7 @@ import java.util.Locale
 @Composable
 fun MonitorScreen(state: GloveState, actions: MonitorViewModel, onConnectGlove: () -> Unit) {
     LazyColumn(
-        modifier = Modifier.padding(horizontal = 12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Spacer(Modifier.height(4.dp)) }
@@ -65,18 +70,23 @@ fun MonitorScreen(state: GloveState, actions: MonitorViewModel, onConnectGlove: 
         if (state.simulatorPose != null) {
             item { SimulatorSection(state, actions) }
         }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatChip("${Tg1Protocol.RATE_HZ} Hz · ${Tg1Protocol.PERIOD_MS} ms")
+                StatChip("38,400 baud")
+                StatChip("14 fields · TG1")
+            }
+        }
         item { Spacer(Modifier.height(4.dp)) }
     }
 }
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            content()
-        }
+    TgCard {
+        SectionLabel(title)
+        Spacer(Modifier.height(10.dp))
+        content()
     }
 }
 
@@ -101,29 +111,28 @@ private const val BAR_MAX_COUNTS = 450f
 
 @Composable
 private fun FlexSection(frame: Tg1Frame?) {
-    Section("Flex sensors (raw ADC counts)") {
-        Finger.entries.forEach { finger ->
+    Section("Flex · raw ADC counts") {
+        Finger.entries.forEachIndexed { i, finger ->
             val counts = frame?.flex(finger)
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(finger.label, Modifier.width(56.dp))
-                FlexBar(counts, Modifier.weight(1f).height(20.dp))
+                Text(finger.label, Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium, color = Tg.Fingers[i])
+                FlexBar(counts, Tg.Fingers[i], Modifier.weight(1f).height(18.dp))
                 Text(
                     counts?.toString() ?: "-",
                     Modifier.width(44.dp),
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MonoStyle.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
                     color = if (counts != null && !FlexEnvelope.contains(counts)) MaterialTheme.colorScheme.error
-                    else Color.Unspecified,
+                    else Tg.Text,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
                 Text(
                     counts?.let { fmt("%.2f V", FlexEnvelope.toVolts(it)) } ?: "",
                     Modifier.width(60.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MonoStyle.copy(fontSize = 12.sp),
+                    color = Tg.Muted,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
             }
@@ -133,18 +142,17 @@ private fun FlexSection(frame: Tg1Frame?) {
             "Bending lowers the count. Shaded band: valid ${FlexEnvelope.MIN_COUNTS}-${FlexEnvelope.MAX_COUNTS}. " +
                 "Line: nominal flat ${FlexEnvelope.FLAT_NOMINAL_COUNTS}. Volts assume a 5.00 V rail.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Tg.Muted,
         )
     }
 }
 
 @Composable
-private fun FlexBar(counts: Int?, modifier: Modifier) {
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val band = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-    val fill = MaterialTheme.colorScheme.primary
-    val bad = MaterialTheme.colorScheme.error
-    val flatLine = MaterialTheme.colorScheme.onSurface
+private fun FlexBar(counts: Int?, fill: Color, modifier: Modifier) {
+    val track = Tg.Elevated
+    val band = Tg.Accent.copy(alpha = 0.10f)
+    val bad = Tg.Error
+    val flatLine = Tg.Muted
     Canvas(modifier.padding(horizontal = 8.dp)) {
         fun x(c: Int) = size.width * (c / BAR_MAX_COUNTS).coerceIn(0f, 1f)
         drawRect(track)
@@ -166,30 +174,30 @@ private fun FlexBar(counts: Int?, modifier: Modifier) {
 
 @Composable
 private fun ImuSection(frame: Tg1Frame?) {
-    Section("IMU (MPU6050)") {
+    Section("IMU · MPU6050") {
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text("Accel (g)", style = MaterialTheme.typography.labelLarge)
+                Text("Accel (g)", style = MaterialTheme.typography.labelLarge, color = Tg.Muted)
                 AxisValue("x", frame?.axMg, 1000.0, "%+.3f")
                 AxisValue("y", frame?.ayMg, 1000.0, "%+.3f")
                 AxisValue("z", frame?.azMg, 1000.0, "%+.3f")
             }
             Column(Modifier.weight(1f)) {
-                Text("Gyro (deg/s)", style = MaterialTheme.typography.labelLarge)
-                AxisValue("x", frame?.gxMdps, 1000.0, "%+.1f")
-                AxisValue("y", frame?.gyMdps, 1000.0, "%+.1f")
-                AxisValue("z", frame?.gzMdps, 1000.0, "%+.1f")
+                Text("Gyro (°/s)", style = MaterialTheme.typography.labelLarge, color = Tg.Muted)
+                AxisValue("x", frame?.gxMdps, 1000.0, "%+.1f", Tg.Warning)
+                AxisValue("y", frame?.gyMdps, 1000.0, "%+.1f", Tg.Warning)
+                AxisValue("z", frame?.gzMdps, 1000.0, "%+.1f", Tg.Warning)
             }
         }
     }
 }
 
 @Composable
-private fun AxisValue(axis: String, raw: Int?, divisor: Double, pattern: String) {
-    Text(
-        "$axis  " + (raw?.let { fmt(pattern, it / divisor) } ?: "-"),
-        fontFamily = FontFamily.Monospace,
-    )
+private fun AxisValue(axis: String, raw: Int?, divisor: Double, pattern: String, color: Color = Tg.Text) {
+    Row(Modifier.fillMaxWidth().padding(end = 16.dp, top = 2.dp)) {
+        Text(axis, Modifier.weight(1f), style = MonoStyle, color = Tg.Muted)
+        Text(raw?.let { fmt(pattern, it / divisor) } ?: "-", style = MonoStyle.copy(fontSize = 14.sp), color = color)
+    }
 }
 
 // ---- Link ----------------------------------------------------------------------------------------
@@ -238,11 +246,11 @@ private fun CountersBlock(c: LinkCounters) {
 @Composable
 private fun StatRow(label: String, value: String, warn: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Tg.Muted)
         Text(
             value,
-            fontFamily = FontFamily.Monospace,
-            color = if (warn) MaterialTheme.colorScheme.error else Color.Unspecified,
+            style = MonoStyle.copy(fontSize = 14.sp),
+            color = if (warn) Tg.Warning else Tg.Text,
         )
     }
 }
@@ -279,7 +287,7 @@ private fun DropTestSection(test: DropTest, actions: MonitorViewModel) {
                 Text(
                     if (pass) "PASS: no lost or bad frames" else "${c.lost} lost, ${c.bad} bad",
                     style = MaterialTheme.typography.titleLarge,
-                    color = if (pass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    color = if (pass) Tg.Accent else Tg.Error,
                 )
                 StatRow("Duration", clock(test.durationMs))
                 StatRow("Expected frames", (test.durationMs / Tg1Protocol.PERIOD_MS).toString())
@@ -298,15 +306,16 @@ private fun DropTestSection(test: DropTest, actions: MonitorViewModel) {
 
 @Composable
 private fun SimulatorSection(state: GloveState, actions: MonitorViewModel) {
-    Section("Simulator") {
+    Section("Simulation only") {
+        Text("These only affect the simulated glove, never a real one.", style = MaterialTheme.typography.bodySmall, color = Tg.Muted)
         StatRow("Pose", state.simulatorPose ?: "-")
         ToggleRow(
-            "Drop 2 % of frames",
+            "Drop 2 % of frames (lossy link)",
             state.simulatorConfig.dropRate > 0,
             actions::setInjectDrops,
         )
         ToggleRow(
-            "Corrupt 1 % of lines",
+            "Corrupt 1 % of lines (noisy link)",
             state.simulatorConfig.badLineRate > 0,
             actions::setInjectBadLines,
         )
@@ -316,7 +325,7 @@ private fun SimulatorSection(state: GloveState, actions: MonitorViewModel) {
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }

@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.widthIn
+import com.talkglove.app.ui.theme.Tg
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -27,7 +28,12 @@ fun ProfileChip(actions: CalibrateViewModel, profiles: List<String>, active: Str
     var open by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Edit?>(null) }
     Box(Modifier.padding(end = 4.dp)) {
-        AssistChip(onClick = { open = true }, label = { Text("👤 $active") })
+        TonalPill(
+            onClick = { open = true },
+            modifier = Modifier.widthIn(max = 120.dp),
+            leading = { TgIcon(TgIcons.User, size = 16.dp, tint = Tg.Muted) },
+            text = active,
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             profiles.forEach { p ->
                 DropdownMenuItem(

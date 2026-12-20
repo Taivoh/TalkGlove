@@ -14,7 +14,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import com.talkglove.app.ui.common.StatusDot
+import com.talkglove.app.ui.common.TgIcon
+import com.talkglove.app.ui.common.TgIcons
+import com.talkglove.app.ui.common.TonalPill
+import com.talkglove.app.ui.translate.TranslateSettingsSheet
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,12 +67,12 @@ import com.talkglove.classifier.Transcript
 import com.talkglove.app.ui.translate.TranslateViewModel
 
 /** The demo screens, in bottom-bar order. */
-enum class Tab(val label: String, val glyph: String) {
-    TRANSLATE("Translate", "🤟"),
-    CONVERSATION("Talk", "💬"),
-    MONITOR("Monitor", "📈"),
-    REVIEW("Review", "⏪"),
-    CALIBRATE("Calibrate", "🎚"),
+enum class Tab(val label: String, val icon: ImageVector) {
+    TRANSLATE("Translate", TgIcons.Hand),
+    CONVERSATION("Talk", TgIcons.Mic),
+    MONITOR("Monitor", TgIcons.Activity),
+    REVIEW("Review", TgIcons.History),
+    CALIBRATE("Calibrate", TgIcons.Sliders),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,6 +92,7 @@ fun TalkGloveApp() {
     val profiles by calibrate.profiles.collectAsStateWithLifecycle()
     val activeProfile by calibrate.activeProfile.collectAsStateWithLifecycle()
     var showConnect by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     // First launch, or "New person…": the sign-up and guided calibration flow takes the whole screen.
     val connectGlove = { showConnect = true }
     val context = LocalContext.current
@@ -104,13 +113,33 @@ fun TalkGloveApp() {
         onDispose { view.keepScreenOn = false }
     }
 
+    val sourceChip = @Composable {
+        SourceChip(
+            connection = state.connection,
+            simulator = state.isSimulator,
+            onSimulator = monitor::connectSimulator,
+            onGlove = connectGlove,
+            onReplay = { replayLauncher.launch(arrayOf("text/*", "application/octet-stream")) },
+            onDisconnect = monitor::disconnect,
+        )
+    }
+
     onboarding?.let { start ->
-        Scaffold { padding ->
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("TalkGlove", style = MaterialTheme.typography.titleLarge) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Tg.Background, scrolledContainerColor = Tg.Background),
+                    actions = { sourceChip() },
+                )
+            },
+        ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
                 OnboardingFlow(
                     start, state, calibrateState, calibrate, profiles, translateState, monitor,
                     onConnectGlove = connectGlove,
                     onFinish = { Onboarding.markDone(context); onboarding = null; tab = Tab.TRANSLATE },
+                    onCancel = { onboarding = null },
                 )
             }
         }
@@ -120,33 +149,32 @@ fun TalkGloveApp() {
 
     Scaffold(
         topBar = {
+            // The screen's own title on the left; who is signing and the glove source on the right.
             TopAppBar(
-                title = { Text("TalkGlove", style = MaterialTheme.typography.headlineLarge) },
+                title = { Text(tab.label, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Tg.Background, scrolledContainerColor = Tg.Background),
                 actions = {
+                    if (tab == Tab.TRANSLATE) {
+                        IconButton(onClick = { showSettings = true }) { TgIcon(TgIcons.Settings, tint = Tg.Muted, contentDescription = "Translate settings") }
+                    }
                     ProfileChip(calibrate, profiles, activeProfile, onNewPerson = { onboarding = Step.NAME })
-                    SourceChip(
-                        connection = state.connection,
-                        onSimulator = monitor::connectSimulator,
-                        onGlove = connectGlove,
-                        onReplay = { replayLauncher.launch(arrayOf("text/*", "application/octet-stream")) },
-                        onDisconnect = monitor::disconnect,
-                    )
+                    sourceChip()
                 },
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Tg.Background, tonalElevation = 0.dp) {
+            // Icon above each label; the active one sits in a soft teal pill.
+            NavigationBar(containerColor = Tg.Card, tonalElevation = 0.dp) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
-                        icon = { Text(t.glyph, fontSize = 20.sp) },
+                        icon = { TgIcon(t.icon, contentDescription = null) },
                         label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Tg.Text, selectedTextColor = Tg.Text,
-                            unselectedIconColor = Tg.TextFaint, unselectedTextColor = Tg.TextFaint,
-                            indicatorColor = Tg.Raised,
+                            selectedIconColor = Tg.Accent, selectedTextColor = Tg.Text,
+                            unselectedIconColor = Tg.Muted, unselectedTextColor = Tg.Muted,
+                            indicatorColor = Tg.Pill,
                         ),
                     )
                 }
@@ -165,6 +193,7 @@ fun TalkGloveApp() {
     }
 
     if (showConnect) ConnectGloveDialog(monitor, onDismiss = { showConnect = false })
+    if (showSettings && tab == Tab.TRANSLATE) TranslateSettingsSheet(translateState, translate, onDismiss = { showSettings = false })
     replayError?.let { msg ->
         AlertDialog(
             onDismissRequest = monitor::clearReplayError,
@@ -175,24 +204,28 @@ fun TalkGloveApp() {
     }
 }
 
-/** Shows the active source and switches between Simulator and HC-05. Always visible during the demo. */
+/**
+ * The active source as a soft pill with a status dot (green for a live glove, amber for the simulator
+ * or a recording, grey when off); tap to switch between Simulator, HC-05 and a CSV replay.
+ */
 @Composable
 private fun SourceChip(
     connection: ConnectionState,
+    simulator: Boolean,
     onSimulator: () -> Unit,
     onGlove: () -> Unit,
     onReplay: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    val label = when (connection) {
-        ConnectionState.Disconnected -> "○ Not connected"
-        is ConnectionState.Connecting -> "◌ Connecting to ${connection.name}"
-        is ConnectionState.Streaming -> "● ${connection.name}"
-        is ConnectionState.Reconnecting -> "↻ Reconnecting (${connection.attempt})"
+    val (label, dot) = when (connection) {
+        ConnectionState.Disconnected -> "Not connected" to Tg.Faint
+        is ConnectionState.Connecting -> "Connecting" to Tg.Warning
+        is ConnectionState.Streaming -> connection.name to if (simulator || connection.name.endsWith(".csv", ignoreCase = true)) Tg.Warning else Tg.Live
+        is ConnectionState.Reconnecting -> "Reconnecting" to Tg.Warning
     }
-    Box(Modifier.padding(end = 8.dp)) {
-        AssistChip(onClick = { open = true }, label = { Text(label) })
+    Box(Modifier.padding(start = 6.dp, end = 12.dp)) {
+        TonalPill(onClick = { open = true }, modifier = Modifier.widthIn(max = 130.dp), leading = { StatusDot(dot) }, text = label)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Simulator") }, onClick = { open = false; onSimulator() })
             DropdownMenuItem(text = { Text("HC-05 glove…") }, onClick = { open = false; onGlove() })
