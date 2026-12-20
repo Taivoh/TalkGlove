@@ -119,5 +119,6 @@ class CalibrationStore(context: Context) {
         /** Names go into CSV user columns and file names: letters, digits, space, '-' and '_' only. */
         fun cleanName(name: String): String =
             name.trim().filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }.take(20).trim()
+                .split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase() } }
     }
 }

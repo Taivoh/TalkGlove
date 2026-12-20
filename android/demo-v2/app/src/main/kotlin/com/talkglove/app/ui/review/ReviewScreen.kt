@@ -11,8 +11,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.sp
+import com.talkglove.app.ui.common.EmptyState
+import com.talkglove.app.ui.common.SectionLabel
+import com.talkglove.app.ui.common.TgCard
+import com.talkglove.app.ui.common.TgIcon
+import com.talkglove.app.ui.common.TgIcons
+import com.talkglove.app.ui.theme.MonoStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -37,31 +47,44 @@ import kotlin.math.abs
 /** Frames either side of the cursor drawn on the graphs: 5 s each way. */
 private const val HALF_WINDOW = 100
 
-private val FINGER_COLORS = listOf(Tg.Coral, Tg.Lilac, Tg.Green, Tg.Blue, Tg.Purple)
+private val FINGER_COLORS = Tg.Fingers
 
 @Composable
 fun ReviewScreen(ui: ReviewUiState, actions: ReviewViewModel, onOpenCsv: () -> Unit) {
+    val t = ui.timeline
+    if (t == null) {
+        // Nothing loaded: a centered empty state with the two ways in.
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+            EmptyState(
+                TgIcons.History,
+                if (ui.loading) "Running the recognizer…" else "No session loaded yet",
+                "Replay the last 10 minutes of whatever was streaming, or a labelled CSV from Calibrate or tools/collect.py: " +
+                    "sensor graphs, what was read and every sign accepted. With labels, misses are marked.",
+            ) {
+                ui.message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Button(onClick = actions::loadSession, enabled = !ui.loading, shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    Text("Load last 10 min")
+                }
+                TextButton(onClick = onOpenCsv, enabled = !ui.loading) {
+                    TgIcon(TgIcons.File, size = 16.dp, tint = Tg.Muted)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open CSV", color = Tg.Muted)
+                }
+            }
+        }
+        return
+    }
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = actions::loadSession, enabled = !ui.loading) { Text("Last 10 min") }
-            OutlinedButton(onClick = onOpenCsv, enabled = !ui.loading) { Text("Open CSV…") }
-        }
         ui.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (ui.loading) Text("Running the recognizer over the recording…")
-        val t = ui.timeline
-        if (t == null) {
-            Text(
-                "Review goes back over the last 10 minutes of whatever was streaming, or a labelled CSV from Calibrate " +
-                    "or tools/collect.py. With a labelled CSV, takes the recognizer got wrong are marked and you can jump between them.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            return@Column
-        }
+        if (ui.loading) Text("Running the recognizer over the recording…", color = Tg.Muted)
         TimelineView(ui, t, actions)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = actions::loadSession, enabled = !ui.loading) { Text("Reload last 10 min", color = Tg.Muted) }
+            TextButton(onClick = onOpenCsv, enabled = !ui.loading) { Text("Open CSV", color = Tg.Muted) }
+        }
     }
 }
 
@@ -73,17 +96,21 @@ private fun TimelineView(ui: ReviewUiState, t: Timeline, actions: ReviewViewMode
     val seconds = i * Tg1Protocol.PERIOD_MS / 1000.0
     val labelled = t.spans.isNotEmpty()
 
-    Text(
-        if (labelled) "${ui.title}: ${t.spans.size} takes, ${t.mistakes.size} missed" else "${ui.title}: ${t.commits.size} signs",
-        style = MaterialTheme.typography.titleMedium,
-    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(ui.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (labelled) "${t.spans.size} takes · ${t.mistakes.size} missed" else "${t.size} frames · ${t.commits.size} signs",
+            style = MonoStyle.copy(fontSize = 12.sp),
+            color = Tg.Muted,
+        )
+    }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("Flex (bend, after calibration)", style = MaterialTheme.typography.labelMedium)
+    TgCard {
+        Column {
+            SectionLabel("Flex bend")
             Graph(t, i, height = 120) { idx -> t.recognitions[idx].bend.toList() }
-            Text("Gyro x / y / z", style = MaterialTheme.typography.labelMedium)
-            Graph(t, i, height = 80, colors = listOf(Tg.Coral, Tg.Green, Tg.Purple)) { idx ->
+            SectionLabel("Gyro x / y / z")
+            Graph(t, i, height = 80, colors = Tg.Gyro) { idx ->
                 val f = t.frames[idx]
                 listOf(f.gxMdps, f.gyMdps, f.gzMdps).map { 0.5 + it / 500_000.0 }
             }
@@ -95,27 +122,22 @@ private fun TimelineView(ui: ReviewUiState, t: Timeline, actions: ReviewViewMode
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (labelled) OutlinedButton(onClick = actions::previousMistake, enabled = t.previousMistake(i) != null) { Text("◀ Miss") }
-                Button(onClick = actions::togglePlay) { Text(if (ui.playing) "⏸" else "▶") }
+                Button(onClick = actions::togglePlay, shape = RoundedCornerShape(16.dp)) { Text(if (ui.playing) "Pause" else "Play") }
                 if (labelled) OutlinedButton(onClick = actions::nextMistake, enabled = t.nextMistake(i) != null) { Text("Miss ▶") }
             }
-            Text(String.format(Locale.US, "%.2f s · frame %d of %d", seconds, i + 1, t.size), fontFamily = FontFamily.Monospace)
+            Text(String.format(Locale.US, "%.2f s · frame %d of %d", seconds, i + 1, t.size), style = MonoStyle, color = Tg.Muted)
         }
     }
 
     val span = t.spans.firstOrNull { i in it.first..it.last }
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (span != null && !span.correct) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
-        ),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    TgCard(color = if (span != null && !span.correct) MaterialTheme.colorScheme.errorContainer else Tg.Card) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (label != null) {
                 val got = span?.committed?.joinToString { it.label }?.ifEmpty { "nothing" } ?: "-"
                 Text("Recorded as $label · recognized $got", fontWeight = FontWeight.SemiBold)
             }
             Text("Reading ${r.raw?.label ?: "no sign"} · holding ${r.stable?.label ?: "-"}")
-            Text(Explanation.of(r).headline, style = MaterialTheme.typography.bodySmall)
+            Text(Explanation.of(r).headline, style = MaterialTheme.typography.bodySmall, color = Tg.Muted)
             BendBars(r.bend)
         }
     }
@@ -126,7 +148,7 @@ private fun TimelineView(ui: ReviewUiState, t: Timeline, actions: ReviewViewMode
 private fun Graph(t: Timeline, cursor: Int, height: Int, colors: List<Color> = FINGER_COLORS, values: (Int) -> List<Double>) {
     val from = (cursor - HALF_WINDOW).coerceAtLeast(0)
     val to = (cursor + HALF_WINDOW).coerceAtMost(t.size - 1)
-    val mark = MaterialTheme.colorScheme.onSurface
+    val mark = Tg.Muted
     val series = (from..to).map(values)
     Canvas(Modifier.fillMaxWidth().height(height.dp)) {
         val dx = size.width / (2 * HALF_WINDOW)
@@ -147,7 +169,7 @@ private fun Graph(t: Timeline, cursor: Int, height: Int, colors: List<Color> = F
 @Composable
 private fun SignTrack(t: Timeline, cursor: Int) {
     val near = t.commits.filter { abs(it.first - cursor) <= HALF_WINDOW }
-    val ok = Tg.Green
+    val ok = Tg.Accent
     val bad = MaterialTheme.colorScheme.error
     Canvas(Modifier.fillMaxWidth().height(10.dp)) {
         val dx = size.width / (2 * HALF_WINDOW)
@@ -163,6 +185,8 @@ private fun SignTrack(t: Timeline, cursor: Int) {
             String.format(Locale.US, "%s @%.1fs", s.label, idx * Tg1Protocol.PERIOD_MS / 1000.0)
         },
         style = MaterialTheme.typography.bodySmall,
+        color = Tg.Muted,
+        modifier = Modifier.padding(vertical = 6.dp),
     )
 }
 
