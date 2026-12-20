@@ -167,7 +167,7 @@ module imu_cable() {
 // ---------- module stand-ins ----------
 module header_row(n, pitch = 2.54) { for (i = [0 : n - 1]) translate([i * pitch, 0, 0]) cube([0.64, 0.64, 2.5]); }
 
-module nano() {          // Arduino Nano A000005: 18 x 45 mm, Mini-B USB at one end
+module nano() {          // Arduino Nano (V3.0 CH340 clone / classic A000005): 18 x 45 mm, Mini-B USB at one end
     color(c_pcb) cube([18, 45, 1.6]);
     color(c_chip) translate([5.5, 20, 1.6]) rotate([0, 0, 45]) cube([7, 7, 1]);
     color(c_metal) translate([5.2, -1.5, 1.6]) cube([7.6, 9, 4]);          // Mini-B socket

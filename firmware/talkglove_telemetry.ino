@@ -1,20 +1,35 @@
 #include <Wire.h>
-#include <SoftwareSerial.h>
 
-// Output link. 1 = HC-05 on D2/D3 at 38,400 baud (normal glove use).
-//              0 = USB Serial at 115,200 baud (bench tests with tools/check_stream.py).
+// Board: Arduino Nano V3.0 (CH340 clone, 5 V / ATmega328P, 16 MHz). Same pinout as the classic
+// Nano A000005. In Arduino IDE / arduino-cli use board "Arduino Nano" (arduino:avr:nano); a CH340
+// clone may need processor "ATmega328P (Old Bootloader)" to upload.
+//
+// Two separate serial links:
+//   HC-05 link : AltSoftSerial, D8 = RX (from HC-05 TXD), D9 = TX (to HC-05 RXD through the
+//                1 kOhm / 2 kOhm divider, ~3.3 V), 38,400 baud 8N1. This carries TG1 to the phone.
+//                AltSoftSerial pins are fixed on the ATmega328P; it also takes Timer1, so PWM on
+//                D10 is unavailable (TalkGlove does not use it).
+//   USB debug  : hardware Serial (D0/D1, the Mini-B USB port), 115,200 baud. Used only when
+//                TG1_OUT_BT is 0, for bench tests with tools/check_stream.py or Wokwi.
+//
+// Output select. 1 = TG1 on the HC-05 link (normal glove use).
+//                0 = TG1 on USB Serial (bench tests). TG1 goes to exactly one link at a time.
 #define TG1_OUT_BT 1
+
+#if TG1_OUT_BT
+#include <AltSoftSerial.h>   // PJRC AltSoftSerial (Library Manager: "AltSoftSerial"), Timer1 based
+#endif
 
 const uint8_t  FLEX_PINS[5] = {A0, A1, A2, A3, A6};  // thumb, index, middle, ring, little
 const uint32_t PERIOD_MS    = 50;                    // 20 lines per second (20 Hz)
 const uint8_t  MPU_ADDR     = 0x68;
 
-const uint32_t BT_BAUD      = 38400;
-const uint32_t USB_BAUD     = 115200;
+const uint32_t BT_BAUD      = 38400;    // HC-05 link (AltSoftSerial D8/D9); module set with AT+UART=38400,0,0
+const uint32_t USB_BAUD     = 115200;   // USB debug link (hardware Serial)
 const uint32_t MPU_RETRY_MS = 1000;     // retry a missing or failed MPU6050 once per second
 
 #if TG1_OUT_BT
-SoftwareSerial bt(2, 3);      // RX = D2 (from HC-05 TXD), TX = D3 (to HC-05 RXD via 1k/2k divider)
+AltSoftSerial bt;             // RX = D8 (from HC-05 TXD), TX = D9 (to HC-05 RXD via 1k/2k divider)
 Print &out = bt;
 #else
 Print &out = Serial;

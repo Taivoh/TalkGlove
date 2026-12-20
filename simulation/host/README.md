@@ -4,8 +4,9 @@ Runs the real `firmware/talkglove_telemetry.ino`, unchanged, on a PC. Thin Ardui
 (`arduino/`) stand in for the Nano, and `virtual_nano.cpp` simulates everything around it:
 
 - **Nano timing**: a virtual microsecond clock. `analogRead` costs 112 µs, I2C 90 µs per byte, and
-  SoftwareSerial at 38,400 baud costs 10 bits per byte, so `loop()` takes as long as it would on a
-  16 MHz ATmega328P.
+  AltSoftSerial (HC-05 on D8/D9) at 38,400 baud puts 10 bits per byte on the wire from a 68-byte
+  buffer, so `print()` waits only while that buffer is full, and `loop()` takes as long as it would
+  on a 16 MHz ATmega328P.
 - **Flex sensors**: 5 V → flex sensor → ADC node → 10 kΩ → GND, read ratiometrically. Each wearer gets
   sensors between 17.5 and 32.5 kΩ flat and 2.8 to 4.6 times that bent (capped at 45–125 kΩ), plus
   ADC noise. Bending raises resistance, so counts fall, and not linearly.

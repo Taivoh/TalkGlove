@@ -17,12 +17,12 @@ This model is for **looking at and presenting**. It is not a wearable or fitted 
 ![Lids lifted](renders/exploded_box.png)
 
 - **Only the MPU6050 goes on the back of the hand**, in a small pod (about 23 × 31 × 9 mm) glued or sewn flat on the hand's centreline. The IMU has to move with the hand: YES is a fist nodding at the wrist and HELLO is a wave, so an IMU on a wrist strap would barely see the motion that separates A from YES and B/5 from HELLO.
-- **Everything else goes in a wrist box on top of the forearm**, just behind the wrist crease. The box in the model is the real printable one from [wrist-box/](wrist-box/), about 88 × 60 × 27 mm with its long side along the forearm. A full box on the back of the hand would press on the knuckles, pull on the sensor leads (shifting the flex readings), wobble (adding false IMU motion) and tire the hand.
+- **Everything else goes in a wrist box on top of the forearm**, just behind the wrist crease. The box in the model is the 3D-printed option from [wrist-box/](wrist-box/), about 88 × 60 × 27 mm with its long side along the forearm (the Rev 2.4 documents plan a ready-made ~80 × 60 × 30 mm plastic box as the main choice). A full box on the back of the hand would press on the knuckles, pull on the sensor leads (shifting the flex readings), wobble (adding false IMU motion) and tire the hand.
 - **The pod's axis mark** points to the fingertips (X). Z points out of the back of the hand. Record the real orientation once it is mounted.
 - **Five flex sensors on the back of the fingers** (thumb, index, middle, ring, little), each in a stitched fabric sleeve that lets it slide as the finger bends. The sensor sits over the knuckle and middle joint; the crimped tab end stays on the back of the hand, where it does not bend.
 - **Wiring:** five flex leads run around the pod and over the cuff into one grommet on the wrist box. A 4-wire cable (VIN, GND, SDA, SCL) runs from the pod to the same grommet.
-- **Inside the wrist box:** Nano (Mini-B USB facing the power bank), a small soldered protoboard with the five 10 kΩ dividers, 0.1 µF caps and the HC-05 RX divider, and the HC-05 with its status LED under a lid window. A soldered board replaces the solderless breadboard, which works loose with movement.
-- **Wrist strap** through both side lugs of the box; **USB power bank** further up the forearm on two straps, with a short USB-A (or USB-C) to Mini-B cable.
+- **Inside the wrist box:** Nano (Mini-B USB facing the power bank), a small soldered board with the five 10 kΩ ±1% metal-film dividers, 0.1 µF caps and the HC-05 RXD divider on D9, and the HC-05 with its status LED under a lid window. A soldered board replaces the solderless breadboard, which works loose with movement.
+- **Wrist strap** through both side lugs of the box; **USB power bank** (Redmi 10,000 mAh in the Rev 2.4 budget) further up the forearm on two straps, with a short USB-A (or USB-C) to Mini-B cable.
 
 ![Wrist box and IMU pod contents](renders/electronics.png)
 ![Top view](renders/top_view.png)

@@ -1,5 +1,5 @@
 // Virtual TalkGlove: runs the real firmware/talkglove_telemetry.ino, unchanged, on a PC against a
-// simulated Nano (clock, ADC, I2C, SoftwareSerial timing) and a simulated hand (five flex dividers on
+// simulated Nano (clock, ADC, I2C, AltSoftSerial timing) and a simulated hand (five flex dividers on
 // the 5 V rail and an MPU6050 that answers at the register level).
 //
 // What comes out is exactly what the HC-05 would receive: the TG1 bytes, CR+LF included.
@@ -10,7 +10,9 @@
 
 #include "Arduino.h"
 #include "Wire.h"
-#include "SoftwareSerial.h"
+#include "AltSoftSerial.h"
+
+#include <deque>
 
 #include <algorithm>
 #include <chrono>
@@ -35,6 +37,8 @@ namespace cost {
 constexpr uint64_t ADC_US = 112;        // 13 ADC clocks at 125 kHz, plus call overhead
 constexpr uint64_t I2C_BYTE_US = 90;    // 9 bits at 100 kHz
 constexpr double UART_BITS = 10.0;      // start + 8 data + stop
+constexpr size_t ALT_TX_SLOTS = 67;     // AltSoftSerial TX_BUFFER_SIZE 68, ring buffer keeps one free
+constexpr uint64_t ALT_ISR_US = 20;     // CPU taken per byte by the Timer1 TX interrupts (estimate)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -238,17 +242,26 @@ static FILE *g_labels = nullptr;
 static bool g_realtime = false;
 static std::chrono::steady_clock::time_point g_wallStart;
 
-SoftwareSerial::SoftwareSerial(uint8_t, uint8_t) {}
-void SoftwareSerial::begin(unsigned long baud) { g_btBaud = baud; }
+static std::deque<uint64_t> g_txEnds;   // when each byte still in the TX buffer leaves the wire
 
-size_t SoftwareSerial::write(uint8_t b) {
-    if (g_line.empty()) g_lineStartUs = g_us;
-    // Interrupts are off while a byte is bit-banged: the CPU waits for the whole byte.
-    g_us += static_cast<uint64_t>(std::llround(cost::UART_BITS * 1e6 / double(g_btBaud ? g_btBaud : 9600)));
+void AltSoftSerial::begin(unsigned long baud) { g_btBaud = baud; }
+
+size_t AltSoftSerial::write(uint8_t b) {
+    const uint64_t byteUs = static_cast<uint64_t>(std::llround(cost::UART_BITS * 1e6 / double(g_btBaud ? g_btBaud : 38400)));
+    while (!g_txEnds.empty() && g_txEnds.front() <= g_us) g_txEnds.pop_front();
+    if (g_txEnds.size() >= cost::ALT_TX_SLOTS) {          // buffer full: wait for the oldest byte
+        g_us = g_txEnds.front();
+        g_txEnds.pop_front();
+    }
+    const uint64_t startUs = g_txEnds.empty() ? g_us : std::max(g_us, g_txEnds.back());
+    const uint64_t endUs = startUs + byteUs;
+    g_txEnds.push_back(endUs);
+    g_us += cost::ALT_ISR_US;                             // interrupt time stolen from loop()
+    if (g_line.empty()) g_lineStartUs = startUs;
     g_line.push_back(char(b));
     fputc(b, g_out);
     if (b == '\n') {
-        g_lines.push_back({g_lineStartUs, g_us, g_line.size()});
+        g_lines.push_back({g_lineStartUs, endUs, g_line.size()});
         if (g_labels) {
             // seq is the 2nd field of the line just sent
             size_t c1 = g_line.find(','), c2 = g_line.find(',', c1 + 1);
@@ -258,7 +271,7 @@ size_t SoftwareSerial::write(uint8_t b) {
         g_line.clear();
         if (g_realtime) {
             fflush(g_out);
-            std::this_thread::sleep_until(g_wallStart + std::chrono::microseconds(g_us));
+            std::this_thread::sleep_until(g_wallStart + std::chrono::microseconds(endUs));
         }
     }
     return 1;
