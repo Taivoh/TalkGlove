@@ -1,6 +1,8 @@
 # TalkGlove wrist box
 
-A printable enclosure for the electronics that sit on the forearm: the Arduino Nano A000005, the soldered divider protoboard and the HC-05. The MPU6050 is not in this box; it goes in its own pod on the back of the hand.
+A printable enclosure for the electronics that sit on the forearm: the Arduino Nano (V3.0 CH340 clone or classic A000005, both 18 × 45 mm), the soldered divider board and the HC-05.
+
+> **3D-printed option.** The Rev 2.4 documents plan a ready-made plastic project box of about 80 × 60 × 30 mm holding a ~50 × 40 mm wrist PCB, and note the box could also be 3D printed. This folder is that printed option, about 88 × 60 × 27 mm, laid out around a 30 × 40 mm protoboard. If the team moves to the 50 × 40 mm PCB, change the board size and standoff spacing at the top of `wrist_box.scad`. The MPU6050 is not in this box; it goes in its own pod on the back of the hand.
 
 | File | What it is |
 | :--- | :--- |

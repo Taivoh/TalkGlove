@@ -1,5 +1,5 @@
 // TalkGlove wrist box: printable enclosure for the forearm electronics.
-// Holds the Arduino Nano A000005, a soldered divider protoboard and the HC-05.
+// Holds the Arduino Nano (V3.0 CH340 clone or classic A000005), a soldered divider protoboard and the HC-05.
 // The MPU6050 is NOT in here; it sits in its own pod on the back of the hand.
 //
 // Orientation when worn: +X toward the hand, -X toward the power bank,
@@ -42,7 +42,7 @@ strap_t = 2.6;
 lug_t   = 6;
 lug_h   = 10;
 
-// Arduino Nano A000005: 18 x 45 mm (1.6 mm PCB), Mini-B USB on one short end.
+// Arduino Nano V3.0 / A000005: 18 x 45 mm (1.6 mm PCB), Mini-B USB on one short end.
 // Headers point down, so the board sits on end cradles with room underneath
 // for the pins and the wires soldered to them.
 nano_w = 18.0; nano_l = 45.0;

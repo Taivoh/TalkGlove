@@ -1,13 +1,13 @@
 # TalkGlove — Design Documentation (Rev 2.4)
 
 **CE490A Senior Design · Ilia State University**
-Arduino Nano A000005 · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Classic SPP
+Arduino Nano V3.0 (CH340 clone, 5 V / ATmega328P; classic Nano A000005 compatible) · five flex sensors · Adafruit MPU6050 #3886 · HC-05 Classic SPP
 
-**Revision:** 2.4 · **Updated:** 18 December 2026 · **Author:** Ilia State University CE490A TalkGlove Project Team
+**Revision:** 2.4 · **Updated:** 20 December 2026 · **Author:** Ilia State University CE490A TalkGlove Project Team
 
 > Converted to Markdown from `TalkGlove_Design_Documentation_Rev_2_4_with_TechDetail.pdf`. Figures (including the Appendix A user-guide figures U1–U4) are in [`design-figures/`](./design-figures). Page numbers in the text refer to the original PDF.
 >
-> **Repository status (18 Dec 2026):** the firmware ([`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino): TG1 at 20 Hz over the HC-05 at 38,400 baud on D2/D3, with a USB 115,200 baud bench option) and the Android app ([`android/demo-v2`](../android/demo-v2/): HC-05 link, monitor, calibration, recognition and speech) are written. Neither has been tested on hardware yet; both have been run against the simulator and the virtual glove. Status labels below are updated to match.
+> **Repository status (20 Dec 2026, Design Stage):** the firmware ([`firmware/talkglove_telemetry.ino`](../firmware/talkglove_telemetry.ino): TG1 at 20 Hz over the HC-05 at 38,400 baud on AltSoftSerial D8/D9, with a separate USB 115,200 baud bench option; compiles for the ATmega328P with 0 errors, see the [firmware spec](../firmware/FIRMWARE_SPEC.md)) and the Android app ([`android/demo-v2`](../android/demo-v2/): HC-05 link, monitor, calibration, recognition and speech) are written. Neither has been tested on hardware yet; both have been run against the simulator and the virtual glove. Status labels below are updated to match.
 
 <img src="./design-figures/cover.jpg" alt="TalkGlove Rev 2.4 cover page" width="360">
 
@@ -64,7 +64,7 @@ The Nano reads raw sensor channels only. Recognition and speech run in the Andro
 
 | Subsystem | Selected design | Status |
 | :--- | :--- | :--- |
-| Controller | Official Arduino Nano A000005 · ATmega328P · 5 V | VERIFIED spec; not purchased |
+| Controller | Arduino Nano V3.0 (CH340 clone, DAC AR0050) · ATmega328P · 5 V; same pinout as the classic Nano A000005 | SELECTED; not purchased |
 | Finger sensing | Five Spectra Symbol FS-L-055-253-ST sensors; independent dividers from the 5 V rail | VERIFIED spec; SELECTED, not purchased or assembled |
 | Motion | Adafruit MPU6050 breakout #3886 · I²C | VERIFIED breakout spec; not purchased or tested |
 | Wireless | HC-05 Classic SPP · UART | TBD: product listing found, carrier electrical details unknown |
@@ -86,16 +86,16 @@ Prices were checked 6 December 2026. These are public listing prices, not purcha
 
 | Part (from Figure 2) | Qty | Role |
 | :--- | :--- | :--- |
-| Arduino Nano A000005 | 1 | Raw acquisition, ADC, I²C and UART controller |
+| Arduino Nano V3.0 (CH340 clone; classic A000005 compatible) | 1 | Raw acquisition, ADC, I²C and UART controller |
 | Spectra Symbol FS-L-055-253-ST | 5 | Finger bend sensing; five separate channels |
 | Adafruit MPU6050 breakout #3886 | 1 | Three-axis accel and angular-rate data |
 | HC-05 Classic module | 1 | Bluetooth Classic SPP serial link |
-| 10 kΩ ±5% resistors | 5 | One lower leg in each independent flex divider |
+| 10 kΩ ±1% metal-film resistors | 5 | One lower leg in each independent flex divider |
 | 0.1 µF capacitors | 5 (proposed) | One proposed node-to-ground filter per flex channel |
 | Solderless breadboard | 1 | Temporary prototyping and common rails |
 | Jumper wires, 10 pcs/pack | 3 packs | Breadboard-to-board signal and rail connections |
 | Glove and mounting materials | 1 set | Holds flex sensors, cable strain relief and wiring |
-| USB-A to Mini-B cable | 1 | Development/programming power for Nano A000005 |
+| USB-A to Mini-B cable | 1 | Power from the power bank and programming for the Nano |
 
 ### Budget totals
 
@@ -108,6 +108,8 @@ Prices were checked 6 December 2026. These are public listing prices, not purcha
 | Customs / import duty | TBD | Separate cost; no estimate included. |
 | Taxes / VAT | TBD | Separate cost; no estimate included. |
 | **Grand total (delivered to Georgia)** | **Cannot be determined yet** | **Shipping, customs, VAT, some component prices (incl. power bank) and Nano stock are TBD.** |
+
+> **Final Rev 2.4 selections (proposal, 20 Dec 2026):** Arduino Nano V3.0 CH340 clone (DAC AR0050), Adafruit MPU6050 #3886, HC-05 (DAC AR0380), 10 kΩ ±1% metal-film flex resistors, 6-pin XH connector J1 (5 V + A0–A3, A6) and 4-pin XH J2 for the MPU6050 cable on a ~50 × 40 mm wrist PCB, a plastic wrist box of about 80 × 60 × 30 mm, and a forearm-worn Redmi 10,000 mAh USB power bank. The figure (Figure 2) and prices in this section are from the 6 Dec check; the proposal holds the 20 Dec budget. Nothing has been bought.
 
 Currency conversion: NBG official rate checked 6 Dec 2026, USD 1 = GEL 2.5902. USD prices remain secondary references. Totals use unrounded conversions before displaying two decimals. Nano stock and shipping to Georgia, HC-05 carrier details, and several local component prices are unresolved. No items are recorded as purchased. [6][7][11]
 
@@ -141,13 +143,13 @@ Use one sensor over each finger's bend line. Confirm bend direction, comfort and
 
 ---
 
-## Arduino Nano A000005 and ADC limits
+## Arduino Nano V3.0 (CH340 clone) and ADC limits
 
-The pin assignment applies to the official classic A000005 only. Nano Every, Nano R4, Nano 33, and clones are different boards and require review.
+The selected board is an Arduino Nano V3.0 CH340 clone (5 V, ATmega328P, 16 MHz, Mini-B USB). It has the same pinout as the official classic Nano A000005, so the assignment below applies to both. The clone needs the CH340 USB driver and may need the "ATmega328P (Old Bootloader)" processor option to upload. Nano Every, Nano R4 and Nano 33 are different boards and require review.
 
-![Figure 5. Official classic Nano A000005 pin map](./design-figures/fig05-nano-pinmap.jpg)
+![Figure 5. Nano pin map](./design-figures/fig05-nano-pinmap.jpg)
 
-*Figure 5. Official classic Nano A000005 pin map; wire labels govern and illustration is not to scale.*
+*Figure 5. Nano pin map (classic A000005 shown; the V3.0 CH340 clone has the same pinout); wire labels govern and illustration is not to scale.*
 
 ### Pin assignment
 
@@ -156,8 +158,9 @@ The pin assignment applies to the official classic A000005 only. Nano Every, Nan
 | Thumb / Index / Middle / Ring flex | A0 / A1 / A2 / A3 | Four independent analog channels |
 | Little finger flex | A6 | Analog input only; not a digital I/O |
 | MPU6050 SDA / SCL | A4 / A5 | Hardware I²C on classic Nano |
-| HC-05 TXD → Nano RX | D2 | SoftwareSerial RX |
-| Nano TX → HC-05 RXD | D3 | SoftwareSerial TX; level conversion required |
+| HC-05 TXD → Nano RX | D8 | AltSoftSerial RX (fixed pin), 38,400 baud |
+| Nano TX → HC-05 RXD | D9 | AltSoftSerial TX (fixed pin); 1 kΩ / 2 kΩ divider to ~3.3 V required |
+| Not used | D10 | PWM unavailable while AltSoftSerial owns Timer1; TalkGlove does not use it |
 | Power / common | 5V / GND (3V3 unused) | 5 V: flex dividers and MPU6050 VIN; 3V3: not used |
 
 ### Calculated divider range, not measured
@@ -170,8 +173,8 @@ ADC count ≈ 1023 × R_fixed / (R_flex + R_fixed)   (independent of the supply 
 ```
 
 - **Nominal flat condition.** At a nominal supply voltage of 5 V, a nominal flat sensor resistance of 25 kΩ, and a fixed resistor of 10 kΩ, the calculated ADC voltage is approximately 1.429 V (≈293 counts).
-- **Full resistance range.** Using the documented flex sensor resistance range of 17.5–125 kΩ and allowing for the fixed resistor's ±5% tolerance (9.5–10.5 kΩ), the calculated ADC voltage envelope is 0.353–1.875 V (≈72–384 counts).
-- **Flat-only tolerance range.** For a flat sensor condition alone, the calculated ADC voltage range is 1.131–1.875 V (≈232–384 counts).
+- **Full resistance range.** Using the documented flex sensor resistance range of 17.5–125 kΩ and allowing for the fixed resistor's ±1% metal-film tolerance (9.9–10.1 kΩ), the calculated ADC voltage envelope is 0.367–1.830 V (≈75–374 counts). The app keeps the wider ±5% envelope, 0.353–1.875 V (≈72–384 counts), as its out-of-range limits, which leaves margin around the ±1% values.
+- **Flat-only tolerance range.** For a flat sensor condition alone (17.5–32.5 kΩ), the calculated ADC voltage range is 1.167–1.830 V (≈239–374 counts) with ±1% resistors.
 - **Bend reference.** With the nominal 10 kΩ resistor, 45 kΩ gives about 0.909 V (≈186 counts) and 125 kΩ about 0.370 V (≈76 counts). Counts are rounded; a real reading can be one count lower.
 - **Source impedance.** Each node sees R_flex ∥ R_fixed, 6.36–9.26 kΩ over 17.5–125 kΩ (nominal R_fixed = 10 kΩ), under the ATmega328P 10 kΩ ADC limit [2]; the 0.1 µF capacitor steadies it, and firmware will discard one throwaway `analogRead()` per channel switch.
 
@@ -180,8 +183,9 @@ ADC count ≈ 1023 × R_fixed / (R_flex + R_fixed)   (independent of the supply 
 | Condition | Calculated ADC voltage | ADC counts (0–1023) |
 | :--- | :--- | :--- |
 | Nominal flat condition (25 kΩ, 10 kΩ) | 1.429 V | ≈293 |
-| Full sensor and resistor tolerance envelope | 0.353–1.875 V | ≈72–384 |
-| Flat-only tolerance range | 1.131–1.875 V | ≈232–384 |
+| Full sensor and resistor tolerance envelope (±1% metal-film) | 0.367–1.830 V | ≈75–374 |
+| App out-of-range limits (±5% envelope, kept for margin) | 0.353–1.875 V | ≈72–384 |
+| Flat-only tolerance range (±1%) | 1.167–1.830 V | ≈239–374 |
 | Bend reference, 45 kΩ | 0.909 V | ≈186 |
 | Full bend reference, 125 kΩ | 0.370 V | ≈76 |
 
@@ -228,14 +232,14 @@ The MPU6050 combines a three-axis accelerometer and three-axis gyroscope. It can
 
 The selected radio is Bluetooth Classic Serial Port Profile. BLE/NUS and ESP32 UUIDs belong to the old architecture and are not used here.
 
-![Figure 7. Proposed Classic SPP data path](./design-figures/fig07-spp-data-path.jpg)
+![Figure 7. Proposed Classic SPP data path](./design-figures/fig07-spp-data-path.png)
 
 *Figure 7. Proposed Classic SPP data path; the physical link remains untested.*
 
 | HC-05 signal | Nano signal | Caution |
 | :--- | :--- | :--- |
-| TXD | D2 (SoftwareSerial RX) | HC-05 output to Nano input; confirm exact module. |
-| RXD | D3 (SoftwareSerial TX) through divider | Never connect Nano 5 V TX directly to a bare 3.3 V RXD. |
+| TXD | D8 (AltSoftSerial RX) | HC-05 output to Nano input; confirm exact module. |
+| RXD | D9 (AltSoftSerial TX) through 1 kΩ / 2 kΩ divider | Never connect Nano 5 V TX directly to a bare 3.3 V RXD. |
 | GND | Common GND | Required shared reference. |
 | VCC | TBD by exact carrier documentation | The local product listing does not identify the carrier circuit. |
 
@@ -243,7 +247,7 @@ A proposed 1 kΩ series / 2 kΩ to ground divider gives about 3.33 V from a nomi
 
 **UART rate.** A worst-case TG1 line is about 100 bytes ("TG1" 3; sequence and uptime up to 10 digits each; five ADC values up to 4 characters; three acceleration values up to 6; three gyro values up to 8; 13 commas; 2-byte line ending). With 10 bits per byte at one line every 50 ms: 100 × 10 × 20 = 20,000 bit/s. At 9600 baud one line takes about 104 ms, so 9600 is insufficient.
 
-**Design value: 38,400 baud** (about 26 ms per line, 52% of each period). SoftwareSerial transmission blocks the program, so sampling must fit in the remaining time. 115,200 is not chosen because SoftwareSerial is unreliable at that rate on a 16 MHz Nano. The firmware uses 38,400 baud. Still required: set the module with `AT+UART=38400,0,0` [15], and check for lost sequence numbers on hardware.
+**Design value: 38,400 baud** (about 26 ms per line, 52% of each period) on **AltSoftSerial, D8 (RX) and D9 (TX)**. AltSoftSerial shifts bits out from a Timer1 interrupt and a 68-byte buffer, so it does not hold interrupts off for whole bytes the way SoftwareSerial (the earlier D2/D3 choice) does, and it can send and receive at the same time. Its pins are fixed on the ATmega328P, and it makes PWM on D10 unavailable, which the design does not use. D0/D1 (hardware serial) were ruled out because they share the USB connection used for uploads. 115,200 is not chosen because a software serial port is not reliable at that rate on a 16 MHz Nano. The firmware uses 38,400 baud. Still required: set the module with `AT+UART=38400,0,0` [15], and check for lost sequence numbers on hardware.
 
 ### Proposed message
 
@@ -259,7 +263,7 @@ This is the proposed raw telemetry format for the firmware and app. It is not a 
 
 ![Figure 8. Electrical schematic of the proposed design](./design-figures/fig08-electrical-schematic.jpg)
 
-*Figure 8. Electrical schematic of the proposed design (pins, supply lines, connections and nominal values). The full-size PDF is supplied separately; not physically verified.*
+*Figure 8. Electrical schematic of the proposed design (pins, supply lines, connections and nominal values). The full-size PDF is supplied separately; not physically verified. Updated 20 Dec 2026 from the Rev 2.4 proposal: Nano V3.0 CH340 clone, HC-05 on D8/D9, R1–R5 10 kΩ ±1% metal-film, J1/J2 wrist-PCB connectors, Redmi 10,000 mAh power bank.*
 
 ---
 
@@ -313,14 +317,14 @@ The firmware emits raw sensor telemetry only. It has been written and runs on th
 
 | Step | Future action | Evidence to record |
 | :--- | :--- | :--- |
-| 1 | Inspect the official A000005 board and verify pin labels. | Board SKU and revision photo |
+| 1 | Inspect the Nano V3.0 (CH340 clone) and verify pin labels and the ATmega328P marking. | Board marking and revision photo |
 | 2 | Check the 5V rail (3V3 for reference only) with no flex sensors attached. | Meter readings and supply source |
 | 3 | Measure each divider node before connecting to an ADC pin; expect about 1.43 V flat, falling toward about 0.37 V at full bend. | Flat/bent voltage and rail values |
 | 4 | Write and compile a minimal test sketch that reads the 5 ADC channels and the MPU6050 and prints raw values over USB serial. | IDE/core version, warnings, flash/RAM use |
 | 5 | Connect flex channels one at a time and log raw ADC counts. | Channel identity, range, noise, repeatability |
 | 6 | Initialize #3886 at 0x68; verify axes and orientation. | I²C scan plus controlled-motion records |
 | 7 | Write and compile the raw-telemetry sketch (5 ADC channels + MPU6050, TG1 output at 38,400 baud). | IDE/core version, warnings, flash/RAM use |
-| 8 | Verify UART levels and baud using exact HC-05 carrier. Also measure the HC-05 TXD high level and confirm D2 (RX) reads it reliably, with no lost or garbled lines, at the measured USB voltage: a logic high needs at least 0.6 × VCC, about 3.0 V at 5.0 V and 3.15 V at 5.25 V [2]. | HC-05 TXD high level, USB voltage, baud, pair/stream log |
+| 8 | Verify UART levels and baud using exact HC-05 carrier. Also measure the HC-05 TXD high level and confirm D8 (AltSoftSerial RX) reads it reliably, with no lost or garbled lines, at the measured USB voltage: a logic high needs at least 0.6 × VCC, about 3.0 V at 5.0 V and 3.15 V at 5.25 V [2]. | HC-05 TXD high level, USB voltage, baud, pair/stream log |
 | 9 | Test the phone link with an existing Bluetooth serial terminal app, then write the Android raw-monitor app and repeat the test. | Phone model, Android version, 10-minute lost-sequence count |
 | 10 | Only then define calibration and classifier thresholds. | Versioned calibration protocol and trials |
 
@@ -335,7 +339,7 @@ Record relaxed and comfortable-bent readings per finger, repeat several trials, 
 | Stage | Worst case | Share |
 | :--- | :--- | :--- |
 | ADC reads + MPU6050 I²C burst + formatting | ≈3.3 ms | 7% |
-| HC-05 SoftwareSerial send, 100-byte line | 26.0 ms | 52% |
+| HC-05 AltSoftSerial send, 100-byte line (airtime; CPU waits only while the 68-byte buffer is full, ≈8.6 ms) | 26.0 ms | 52% |
 | Slack before the next frame | ≈20.7 ms | 41% |
 
 ---
@@ -374,7 +378,7 @@ Assemble only after checking the component markings and measurements. Do not tre
 
 | Order | Check | Stop if |
 | :--- | :--- | :--- |
-| 1 | Confirm official Nano A000005, ATmega328P and Mini-B USB. | The board is a different Nano variant or unidentified clone. |
+| 1 | Confirm the Nano V3.0 (CH340 clone): ATmega328P, 5 V, 16 MHz, Mini-B USB, same pinout as the classic A000005. | The board is a different Nano variant (Every, R4, 33) or the MCU is not an ATmega328P. |
 | 2 | Confirm all five flex sensor model/lead conditions; measure resistance. | Any channel is open, shorted or physically cracked. |
 | 3 | Build one divider at a time without connecting to Nano ADC. | Node voltage has not been measured or exceeds 5 V/GND domain. |
 | 4 | Check 5 V rail current and all 5 independent channel nodes. | Channels are accidentally bridged or 5 V rail is overloaded. |
@@ -385,11 +389,11 @@ Assemble only after checking the component markings and measurements. Do not tre
 
 ### Autonomous power supply
 
-**Selected design:** a USB power bank (5 V regulated, at least 1 A and 5000 mAh) feeds the Nano Mini-B port through the USB-A to Mini-B cable and is worn on the forearm or kept in a pocket. USB power feeds the Nano 5 V rail, which supplies the flex dividers, the MPU6050 and the AVCC reference, and needs no custom charging or cell-protection circuit.
+**Selected design:** a Redmi 10,000 mAh USB power bank (5 V regulated, at least 1 A) in an armband on the forearm feeds the Nano Mini-B port through a short (20–30 cm) USB-A to Mini-B cable. USB power feeds the Nano 5 V rail, which supplies the flex dividers, the MPU6050 and the AVCC reference, and needs no custom charging or cell-protection circuit.
 
-**Estimated load, not measured:** Nano 25 mA, MPU6050 breakout 5 mA, HC-05 50 mA, flex channels about 0.7 mA nominal (about 0.9 mA worst case) on the 5 V rail, about 81 mA in total; design allowance 150 mA. Estimated runtime: 5000 mAh × 3.7 V × 85% ≈ 15.7 Wh; 15.7 Wh ÷ (5 V × 0.15 A) ≈ 21 hours.
+**Estimated load, not measured:** Nano 25 mA, MPU6050 breakout 5 mA, HC-05 50 mA, flex channels about 0.7 mA nominal (about 0.9 mA worst case) on the 5 V rail, about 81 mA in total; design allowance 150 mA. Estimated runtime with the Redmi 10,000 mAh bank: 10,000 mAh × 3.7 V × 80% ≈ 29.6 Wh; 29.6 Wh ÷ (5 V × 0.15 A) ≈ 39 hours at the allowance and about 73 hours at the 81 mA estimate (calculated, not measured).
 
-**To verify:** measure the current with a USB meter, confirm the power bank does not switch off at this low load, and run a 2-hour test. Never connect an unregulated battery to the Nano 5 V pin.
+**To verify:** measure the current with a USB meter, run a 10–15 minute check that the power bank does not switch off at this low load, and run a 2-hour test. Never connect an unregulated battery to the Nano 5 V pin.
 
 > No circuit assembly, firmware, Android app, or hardware test is claimed as completed.
 
@@ -479,11 +483,12 @@ The firmware sends one TG1 line every 50 ms. It reads all five fingers and the M
 | HC-05 send | 100 bytes × 10 bits ÷ 38,400 baud (field-allowance worst case; the longest line the value ranges can actually produce is 94 bytes, 24.5 ms). A typical 63-byte line takes 16.4 ms | 26.0 ms | 52% |
 | Total / slack | Work in the worst case, then idle time until the next frame starts | ≈29.3 / 20.7 ms | 59% / 41% |
 
-### What the blocking send means
+### What the AltSoftSerial send means
 
-- **Program time.** SoftwareSerial sends one bit at a time in software, so the program waits for the whole line (up to 26 ms). Everything else must fit in the other 24 ms, and it does, with about 21 ms to spare.
-- **Interrupts.** Interrupts are switched off for each byte (about 0.26 ms) and back on between bytes, not for the whole line. Timer0 overflows every 1.024 ms and one missed overflow is held until interrupts return, so `millis()` should not lose time at 38,400 baud. At 9,600 baud a byte takes 1.04 ms and ticks could be lost, another reason that rate was rejected.
-- **Receiving on D2.** SoftwareSerial cannot send and receive at the same time, so bytes arriving from the phone during a send are lost. Version 1 is one-way (glove to phone), so nothing is lost. A later phone-to-glove command would need to be repeated until the glove confirms it.
+- **Program time.** `print()` copies each byte into AltSoftSerial's 68-byte transmit buffer and a Timer1 interrupt shifts the bits out on D9. The line is still about 26 ms on the wire, but the program waits only when the buffer is full: for the 100-byte worst case that is about 33 bytes, ≈8.6 ms. The rest of the line goes out in the background while `loop()` is idle, well inside the 50 ms frame.
+- **Interrupts.** AltSoftSerial uses Timer1 compare and capture interrupts, a few microseconds each, and never holds interrupts off for a whole byte, so Timer0 and `millis()` are not disturbed. The cost is Timer1: PWM on D10 is unavailable (and D9 is the TX pin), which the design does not use.
+- **Receiving on D8.** AltSoftSerial can receive while it sends, so a later phone-to-glove command would not be lost during a TG1 line. Version 1 is still one-way (glove to phone).
+- **Earlier design.** Rev 2.4 drafts used SoftwareSerial on D2/D3. It was replaced because it blocks interrupts for each byte and blocks the program for the whole line.
 - **Keeping 20 Hz.** The loop waits for a fixed schedule (next frame time + 50 ms) instead of `delay(50)`, so the work time does not stretch the period. If the loop falls a whole period or more behind, the missed frames are skipped and their sequence numbers are used up, so the phone sees the gap and the uptime agrees with it.
 - **I²C speed and timeout.** 400 kHz would save about 1.2 ms but is not needed. 100 kHz is the Wire default and leaves more margin for the breakout's pull-ups and level shifters. `Wire.setWireTimeout(3000, true)` stops a loose I²C wire from hanging `loop()`: the IMU fields read 0 and the sketch retries the MPU6050 once per second.
 

@@ -2,7 +2,9 @@
 **Smart Gloves ASL Translation System**  
 *Ilia State University · School of Technology · CE490A Senior Design Project*
 
-> **Project Status:** Design-Stage (Rev 2.4). Hardware is not yet assembled or tested. A first Nano sketch exists ([`firmware/talkglove_telemetry.ino`](firmware/talkglove_telemetry.ino): TG1 at 20 Hz over USB serial at 115,200 baud; the HC-05 link at 38,400 baud is not wired in yet). The Android app [`android/demo-v2`](android/demo-v2/) has the HC-05 Bluetooth link, recognition and speech, but has only been tested against the simulator and the virtual glove, not real hardware.
+> **Project Status:** Design-Stage (Rev 2.4). No hardware has been assembled or tested yet, and no live HC-05 Bluetooth run has been made. The Nano sketch ([`firmware/talkglove_telemetry.ino`](firmware/talkglove_telemetry.ino)) streams TG1 at 20 Hz to the HC-05 on AltSoftSerial D8/D9 at 38,400 baud (USB 115,200 baud bench option); it compiles and runs on the virtual glove only. The Android app v0.9.0 ([`android/demo-v2`](android/demo-v2/)) has been tested only against simulated TG1 data and the virtual glove.
+>
+> **Firmware Compilation Status:** Compiles cleanly with 0 errors for Arduino Nano (ATmega328P) — 6,996 bytes Flash (22%), 615 bytes RAM (30%); not yet tested on hardware. (arduino-cli 1.3.1, arduino:avr 1.8.6, avr-gcc 7.3.0, AltSoftSerial 1.4; details in [FIRMWARE_SPEC.md](firmware/FIRMWARE_SPEC.md#6-compilation-status).)
 
 <p align="center">
   <a href="https://appetize.io/app/b_r2vr4pmjpbyrz74zpvajdzp3py"><img src="https://img.shields.io/badge/%E2%96%B6%20Try%20the%20app%20online-Appetize-2DD4BF?style=for-the-badge&labelColor=0B0F14" alt="Try the app online on Appetize" height="44"></a>
@@ -26,7 +28,8 @@
 - **[Android App Source Code (android/demo-v2/)](android/demo-v2/)** — Kotlin + Jetpack Compose project (`:tg1` protocol, `:classifier` recognizer, `:app` UI). Open `android/demo-v2` in Android Studio; see its [README](android/demo-v2/README.md).
 - **[Browser Preview — open it live](https://htmlpreview.github.io/?https://github.com/Taivoh/TalkGlove/blob/main/simulation/web-preview/index.html)** — The same app screens in a browser, driven by a simulated glove. Runs straight from GitHub, nothing to download. Source: [simulation/web-preview/index.html](simulation/web-preview/index.html).
 - **[3D Display Model (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D in your browser. Shows the recommended wearable layout: 5 flex sensors in sleeves on the back of the fingers, MPU6050 in a small pod on the back of the hand, wrist box (Nano, HC-05, divider board) on the forearm, power bank further up the forearm. A printable one-piece desk version is included; see [hardware/3d-model/README.md](hardware/3d-model/README.md) for renders.
-- **[Printable Wrist Box (hardware/3d-model/wrist-box/)](hardware/3d-model/wrist-box/)** — Base and lid STLs for the forearm electronics box (Nano, HC-05, divider board), about 88 × 60 × 27 mm.
+- **[Printable Wrist Box (hardware/3d-model/wrist-box/)](hardware/3d-model/wrist-box/)** — The 3D-printed option for the forearm electronics box (Nano, HC-05, divider board): base and lid STLs, about 88 × 60 × 27 mm outside. The Rev 2.4 documents plan a ready-made plastic project box of about 80 × 60 × 30 mm; this printed box is the alternative the proposal mentions ("could also be 3D printed"), so the two sizes are two options, not a mismatch.
+- **[Rev 2.4 Proposal, User Manual (Draft) and Presentation](docs/rev2.4/)** — The team's latest Word and PowerPoint files.
 
 ## 📱 App Screenshots
 
@@ -49,20 +52,25 @@ These come from the [browser preview](https://htmlpreview.github.io/?https://git
 
 ---
 
-## 🔌 Hardware Pinout (Classic Arduino Nano A000005)
-*Warning: Applies strictly to official classic Nano A000005 (5 V / ATmega328P).*
+## 🔌 Hardware Pinout (Arduino Nano V3.0)
+*Board: Arduino Nano V3.0 (CH340 clone, 5 V / ATmega328P). Also compatible with the classic Nano A000005, which has the same pinout. Not for Nano Every, Nano R4 or Nano 33.*
 
 | Component / Function | Nano Pin | Notes |
 | :--- | :--- | :--- |
-| **Thumb Flex Sensor** | `A0` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
-| **Index Flex Sensor** | `A1` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
-| **Middle Flex Sensor** | `A2` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
-| **Ring Flex Sensor** | `A3` | Independent 10 kΩ divider + 0.1 µF cap (5 V rail, ratiometric) |
-| **Little Flex Sensor** | `A6` | Analog-only input; independent divider + cap |
-| **MPU6050 SDA** | `A4` | Adafruit #3886 breakout (`VIN` to 5V, I²C `0x68`) |
+| **Thumb Flex Sensor** | `A0` | Independent 10 kΩ ±1% metal-film divider + 0.1 µF cap (5 V rail, ratiometric) |
+| **Index Flex Sensor** | `A1` | Independent 10 kΩ ±1% metal-film divider + 0.1 µF cap (5 V rail, ratiometric) |
+| **Middle Flex Sensor** | `A2` | Independent 10 kΩ ±1% metal-film divider + 0.1 µF cap (5 V rail, ratiometric) |
+| **Ring Flex Sensor** | `A3` | Independent 10 kΩ ±1% metal-film divider + 0.1 µF cap (5 V rail, ratiometric) |
+| **Little Flex Sensor** | `A6` | Analog-only input; independent 10 kΩ ±1% metal-film divider + 0.1 µF cap |
+| **MPU6050 SDA** | `A4` | Adafruit #3886 breakout, I²C `0x68` |
 | **MPU6050 SCL** | `A5` | Adafruit #3886 breakout |
-| **HC-05 TXD → Nano RX** | `D2` | SoftwareSerial RX (38,400 baud) |
-| **Nano TX → HC-05 RXD** | `D3` | SoftwareSerial TX (**Must use 1 kΩ / 2 kΩ divider to ~3.3 V**) |
+| **MPU6050 VIN / GND** | `5V` / `GND` | Breakout regulator and level shifting; AD0 not connected (address `0x68`), INT not connected (firmware polls) |
+| **HC-05 TXD → Nano RX** | `D8` | AltSoftSerial RX (38,400 baud) |
+| **Nano TX → HC-05 RXD** | `D9` | AltSoftSerial TX (**Must use 1 kΩ / 2 kΩ divider to ~3.3 V**) |
+| *(not used)* | `D10` | PWM unavailable: AltSoftSerial uses Timer1 |
+| **USB debug (optional)** | `D0` / `D1` (USB) | Hardware `Serial` at 115,200 baud, separate from the HC-05 link; carries TG1 only when `TG1_OUT_BT` is `0` |
+
+**Components (Rev 2.4):** 5 × Spectra Symbol FS-L-055-253-ST flex sensors · 5 × 10 kΩ ±1% metal-film resistors + 5 × 0.1 µF ceramic caps · Adafruit MPU6050 #3886 · HC-05 Classic SPP module with a 1 kΩ / 2 kΩ RXD divider · J1 6-pin XH connector for the flex sensors (5 V, A0–A3, A6) and J2 4-pin XH for the MPU6050 cable on a ~50 × 40 mm wrist PCB · power from a forearm-worn Redmi 10,000 mAh USB power bank through a short USB-A to Mini-B cable.
 
 ---
 
@@ -73,9 +81,9 @@ These come from the [browser preview](https://htmlpreview.github.io/?https://git
 
 ## 📁 Repository Folders
 * [`/hardware`](./hardware/WIRING_AND_BRINGUP.md) – Schematic specs, voltage divider math, & multimeter bring-up checklist
-* [`/firmware`](./firmware/FIRMWARE_SPEC.md) – Arduino Nano A000005 pinout, `TG1` packet spec, & starter `.ino` code
+* [`/firmware`](./firmware/FIRMWARE_SPEC.md) – Arduino Nano V3.0 (ATmega328P) pinout, `TG1` packet spec, compile status, & the `.ino` sketch
 * [`/android`](./android/APP_SPEC.md) – Kotlin Bluetooth Classic SPP app milestones & permissions
 * [`/tools`](./tools/DATA_PIPELINE.md) – Python stream checker, data collection, & offline classifier scripts
-* [`/docs`](./docs) – Full [Rev 2.4 design documentation](./docs/DESIGN_DOCUMENTATION.md) & [`SIGN_VOCABULARY.md`](./docs/SIGN_VOCABULARY.md)
+* [`/docs`](./docs) – Full [Rev 2.4 design documentation](./docs/DESIGN_DOCUMENTATION.md), [`SIGN_VOCABULARY.md`](./docs/SIGN_VOCABULARY.md), and the [Rev 2.4 Proposal, User Manual (Draft) and Presentation](./docs/rev2.4/)
 * [`/labnotes`](./labnotes/LOG_TEMPLATE.md) – Daily bring-up logs, meter readings, & test evidence
 * [`/data`](./data) – Raw recorded gesture CSV datasets
