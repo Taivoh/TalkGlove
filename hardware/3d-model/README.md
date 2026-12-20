@@ -8,6 +8,7 @@ This model is for **looking at and presenting**. It is not a wearable or fitted 
 | `TalkGlove_Prototype.scad` | OpenSCAD source (colours, three views). |
 | `TalkGlove_Print_55pct.stl` | Printable desk model: one solid at 55 % scale. |
 | `wrist-box/` | **Real printable wrist box** (base + lid STLs) for the electronics. See [wrist-box/README.md](wrist-box/README.md). |
+| `wrist-box-80x60/` | Revised 80 × 60 × 30 mm enclosure prototype (base, lid, print layout, assembled STEP). See [wrist-box-80x60/README.md](wrist-box-80x60/README.md). |
 | `renders/*.png` | Coloured still renders. |
 
 ![Assembled](renders/assembled.png)
