@@ -21,7 +21,8 @@
 show = "assembled";
 print_scale = 0.55;  // print mode only: 0.55 gives ~210 x 76 x 28 mm (fits a 220 mm bed)
 $fn = 36;
-// The wrist box is the real printable enclosure from wrist-box/wrist_box.scad
+// The wrist box is the earlier printable enclosure from wrist-box/wrist_box.scad.
+// That folder has been removed; restore it from git history to build this file.
 use <wrist-box/wrist_box.scad>
 pr = show == "print";
 
