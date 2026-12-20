@@ -12,13 +12,13 @@
 - **[Android App v0.9.0 (app-debug.apk)](android/demo-v2/app-debug.apk)** — Download & install on Android 8.0 or newer. New dark slate + teal design. Built-in glove simulator and HC-05 Bluetooth link, 15-sign recognizer with UNKNOWN reject, sentence builder, Text-to-Speech, two-way Talk mode with speech-to-text, per-person profiles with a guided sign-up and calibration, live 3D hand, custom signs, gesture shortcuts, session Review timeline and CSV recorder.
 Test Now Online - https://appetize.io/app/b_r2vr4pmjpbyrz74zpvajdzp3py
 - **[Android App Source Code (android/demo-v2/)](android/demo-v2/)** — Kotlin + Jetpack Compose project (`:tg1` protocol, `:classifier` recognizer, `:app` UI). Open `android/demo-v2` in Android Studio; see its [README](android/demo-v2/README.md).
-- **[Browser Preview (simulation/web-preview/index.html)](simulation/web-preview/index.html)** — The same app screens in a browser, driven by a simulated glove. Download the file and open it in any browser.
+- **[Browser Preview — open it live](https://htmlpreview.github.io/?https://github.com/Taivoh/TalkGlove/blob/main/simulation/web-preview/index.html)** — The same app screens in a browser, driven by a simulated glove. Runs straight from GitHub, nothing to download. Source: [simulation/web-preview/index.html](simulation/web-preview/index.html).
 - **[3D Display Model (TalkGlove_Prototype.stl)](hardware/3d-model/TalkGlove_Prototype.stl)** — Click to view & spin in 3D in your browser. Shows the recommended wearable layout: 5 flex sensors in sleeves on the back of the fingers, MPU6050 in a small pod on the back of the hand, wrist box (Nano, HC-05, divider board) on the forearm, power bank further up the forearm. A printable one-piece desk version is included; see [hardware/3d-model/README.md](hardware/3d-model/README.md) for renders.
 - **[Printable Wrist Box (hardware/3d-model/wrist-box/)](hardware/3d-model/wrist-box/)** — Base and lid STLs for the forearm electronics box (Nano, HC-05, divider board), about 88 × 60 × 27 mm.
 
 ## 📱 App Screenshots
 
-These come from the [browser preview](simulation/web-preview/index.html), which has the same screens, look and recognizer as the Android app, driven by the simulated glove.
+These come from the [browser preview](https://htmlpreview.github.io/?https://github.com/Taivoh/TalkGlove/blob/main/simulation/web-preview/index.html), which has the same screens, look and recognizer as the Android app, driven by the simulated glove.
 
 | Welcome | Sign-up calibration | Translate | Talk |
 |---|---|---|---|
