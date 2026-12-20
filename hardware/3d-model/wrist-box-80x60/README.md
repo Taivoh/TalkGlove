@@ -1,6 +1,6 @@
 # TalkGlove enclosure prototype, 80 × 60 × 30 mm
 
-A revised wrist box sized to the ~80 × 60 × 30 mm project box in the Rev 2.4 documents. It sits beside the earlier 88 × 60 × 27 mm design in [`../wrist-box/`](../wrist-box/).
+A revised wrist box sized to the ~80 × 60 × 30 mm project box in the Rev 2.4 documents.
 
 All dimensions are in millimetres.
 
