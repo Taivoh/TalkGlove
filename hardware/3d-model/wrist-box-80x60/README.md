@@ -1,6 +1,12 @@
 # TalkGlove enclosure prototype, 80 × 60 × 30 mm
 
-A revised wrist box sized to the ~80 × 60 × 30 mm project box in the Rev 2.4 documents. It sits beside the earlier 88 × 60 × 27 mm design in [`../wrist-box/`](../wrist-box/).
+A revised wrist box sized to the ~80 × 60 × 30 mm project box in the Rev 2.4 documents.
+
+**[▶ Open the live 3D viewer](https://htmlpreview.github.io/?https://github.com/Taivoh/TalkGlove/blob/main/hardware/3d-model/wrist-box-80x60/viewer.html)**: rotate it, lift the lid, view each part and try filament colours. Or click any `.stl` file in this folder to see it in GitHub's 3D viewer.
+
+| Closed | Lid lifted |
+|---|---|
+| <img src="renders/closed.png" width="380" alt="Wrist box closed"> | <img src="renders/open.png" width="380" alt="Wrist box with the lid lifted"> |
 
 All dimensions are in millimetres.
 
@@ -31,3 +37,5 @@ All dimensions are in millimetres.
 | `box_assembled.step` | The whole enclosure with the lid in place on the base. Opens directly in FreeCAD. |
 | `box_base.stl` | The base alone: PCB supports, USB and sensor cable holes, and the strap slots. |
 | `box_lid.stl` | The removable lid alone, with the locating lip that lines it up with the base. |
+| `viewer.html` | The live 3D viewer (one self-contained page, no libraries). |
+| `renders/*.png` | The two pictures above. |
