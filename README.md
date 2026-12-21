@@ -27,11 +27,7 @@
 - **[▶ Try the app online (Appetize)](https://appetize.io/app/b_r2vr4pmjpbyrz74zpvajdzp3py)** — The real v0.9.0 APK running on a virtual Android phone in your browser. Nothing to install; sessions are time-limited.
 - **[Android App Source Code (android/demo-v2/)](android/demo-v2/)** — Kotlin + Jetpack Compose project (`:tg1` protocol, `:classifier` recognizer, `:app` UI). Open `android/demo-v2` in Android Studio; see its [README](android/demo-v2/README.md).
 - **[Browser Preview — open it live](https://htmlpreview.github.io/?https://github.com/Taivoh/TalkGlove/blob/main/simulation/web-preview/index.html)** — The same app screens in a browser, driven by a simulated glove. Runs straight from GitHub, nothing to download. Source: [simulation/web-preview/index.html](simulation/web-preview/index.html).
-- **[3D Display Model: wrist box, open it live](https://htmlpreview.github.io/?https://github.com/Taivoh/TalkGlove/blob/main/hardware/3d-model/wrist-box-80x60/viewer.html)**: the 3D-printed 80 × 60 × 30 mm forearm box for the electronics (Nano, HC-05, divider board). Spin it, lift the lid and try filament colours in your browser, nothing to install. Also viewable in GitHub's own 3D viewer: [TalkGlove_Prototype.stl](hardware/3d-model/TalkGlove_Prototype.stl). Dimensions and print notes: [wrist box README](hardware/3d-model/wrist-box-80x60/README.md).
-
-  <a href="https://htmlpreview.github.io/?https://github.com/Taivoh/TalkGlove/blob/main/hardware/3d-model/wrist-box-80x60/viewer.html"><img src="hardware/3d-model/wrist-box-80x60/renders/open.png" width="420" alt="TalkGlove wrist box with the lid lifted. Click to open the live 3D viewer"></a>
-
-  **Download:** [Base (STL)](https://github.com/Taivoh/TalkGlove/raw/main/hardware/3d-model/wrist-box-80x60/box_base.stl) · [Lid (STL)](https://github.com/Taivoh/TalkGlove/raw/main/hardware/3d-model/wrist-box-80x60/box_lid.stl) · [Base + lid on one print bed (STL)](https://github.com/Taivoh/TalkGlove/raw/main/hardware/3d-model/wrist-box-80x60/box_all_in_one.stl) · [Assembled (STEP, opens in FreeCAD)](https://github.com/Taivoh/TalkGlove/raw/main/hardware/3d-model/wrist-box-80x60/box_assembled.step)
+- **[3D Display Model (hardware/3d-model/wrist-box-80x60/)](hardware/3d-model/wrist-box-80x60/)** — The 3D-printed 80 × 60 × 30 mm forearm box for the electronics (Nano, HC-05, divider board). Click to spin it in 3D and download the STL and STEP files.
 - **[Rev 2.4 Proposal, User Manual (Draft) and Presentation](docs/rev2.4/)** — The team's latest Word and PowerPoint files.
 
 ## 📱 App Screenshots
